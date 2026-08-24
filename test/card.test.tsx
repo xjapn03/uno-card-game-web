@@ -38,6 +38,14 @@ describe("Card", () => {
     expect(screen.getByTestId("card-green-3")).toHaveClass("opacity-40");
   });
 
+  it("resalta una carta seleccionada", () => {
+    // Act
+    render(<Card card={{ color: "green", value: "3" }} selected />);
+
+    // Assert
+    expect(screen.getByTestId("card-green-3")).toHaveClass("ring-4");
+  });
+
   it("dispara onClick al tocar", async () => {
     // Arrange
     const user = userEvent.setup();

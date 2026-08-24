@@ -7,6 +7,7 @@ interface CardProps {
   faceDown?: boolean;
   playable?: boolean;
   dimmed?: boolean;
+  selected?: boolean;
   onClick?: () => void;
   className?: string;
   /** Override responsive de tamano/rotacion (useResponsiveHand). */
@@ -38,6 +39,7 @@ export const Card = ({
   faceDown,
   playable,
   dimmed,
+  selected,
   onClick,
   className = "",
   style,
@@ -66,8 +68,8 @@ export const Card = ({
       className={`relative flex h-28 w-20 shrink-0 items-center justify-center rounded-xl border-b-4 p-1.5 transition-transform ${colorClasses[card.color]} ${textClasses[card.color]} ${
         dimmed ? "opacity-40" : ""
       } ${playable ? "ring-2 ring-white" : ""} ${
-        onClick ? "cursor-pointer active:scale-95" : ""
-      } ${className}`}
+        selected ? "ring-4 ring-uno-yellow" : ""
+      } ${onClick ? "cursor-pointer active:scale-95" : ""} ${className}`}
     >
       <span className="absolute left-1.5 top-1 text-lg font-black leading-none">{label}</span>
       <span className="flex h-full w-full items-center justify-center rounded-lg bg-white/20">

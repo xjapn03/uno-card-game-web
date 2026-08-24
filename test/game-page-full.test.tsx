@@ -128,15 +128,23 @@ describe("GamePage (mesa completa)", () => {
     expect(await screen.findByTestId("turn-indicator")).toHaveTextContent("Tu turno");
   });
 
-  it("juega una carta normal emitiendo play-card", async () => {
+  it("selecciona la carta al primer toque y la juega al confirmar", async () => {
     // Arrange
     const user = userEvent.setup();
     mockHydration({ hand: [{ color: "red", value: "9" }] });
 
     // Act
     renderTable();
-    await screen.findByTestId("card-red-9");
-    await user.click(screen.getByTestId("card-red-9"));
+    const card = await screen.findByTestId("card-red-9");
+    await user.click(card);
+
+    // Assert: primer toque selecciona (no emite play-card) y muestra Jugar.
+    const playEvents = socketMock.socket.emitted.filter(([event]) => event === "play-card");
+    expect(playEvents).toHaveLength(0);
+    expect(screen.getByRole("button", { name: "Jugar" })).toBeInTheDocument();
+
+    // Act: confirmar
+    await user.click(screen.getByRole("button", { name: "Jugar" }));
 
     // Assert
     await waitFor(() =>
@@ -147,7 +155,7 @@ describe("GamePage (mesa completa)", () => {
     );
   });
 
-  it("jugar un comodin abre el selector de color y emite la wild real", async () => {
+  it("jugar el comodin abre el selector de color y emite la wild real", async () => {
     // Arrange
     const user = userEvent.setup();
     mockHydration({ hand: [{ color: "wild", value: "wild" }] });

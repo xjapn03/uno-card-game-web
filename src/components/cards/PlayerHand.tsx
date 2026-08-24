@@ -7,7 +7,8 @@ interface PlayerHandProps {
   hand: UnoCard[];
   topCard: UnoCard | null;
   isMyTurn: boolean;
-  onPlayCard: (card: UnoCard) => void;
+  selectedIndex?: number | null;
+  onSelectCard: (card: UnoCard, index: number) => void;
 }
 
 /**
@@ -15,9 +16,16 @@ interface PlayerHandProps {
  * - compact (<640px): cartas pequenas solapadas + scroll tactil.
  * - comfortable (>=640px): cartas con espacio.
  * - wide (>=1024px): abanico con rotacion por indice (curvatura real).
- * Las jugables se resaltan; las demas se atenuan.
+ * Las jugables se resaltan; las demas se atenuan. En touch, tocar una carta
+ * la SELECCIONA (doble confirmacion, §9.2) y la carta elegida se resalta.
  */
-export const PlayerHand = ({ hand, topCard, isMyTurn, onPlayCard }: PlayerHandProps) => {
+export const PlayerHand = ({
+  hand,
+  topCard,
+  isMyTurn,
+  selectedIndex,
+  onSelectCard,
+}: PlayerHandProps) => {
   const { cardWidth, cardHeight, overlap, rotate, offsetY, tier } =
     useResponsiveHand(hand.length);
 
@@ -37,7 +45,8 @@ export const PlayerHand = ({ hand, topCard, isMyTurn, onPlayCard }: PlayerHandPr
             card={card}
             playable={playable}
             dimmed={dimmed}
-            onClick={playable ? () => onPlayCard(card) : undefined}
+            selected={selectedIndex === index}
+            onClick={playable ? () => onSelectCard(card, index) : undefined}
             style={{
               width: cardWidth,
               height: cardHeight,
