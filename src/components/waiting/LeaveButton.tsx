@@ -1,5 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import { useLeaveGame } from "../../hooks/useWaitingRoom";
+import { notifyApiError } from "../../utils/api-error";
 import { Button } from "../ui/Button";
 
 interface LeaveButtonProps {
@@ -17,8 +18,8 @@ export const LeaveButton = ({ gameId }: LeaveButtonProps) => {
     try {
       await leave.mutateAsync();
       navigate("/");
-    } catch {
-      // Toast centralizado en feature/fe-error-handling-and-toasts.
+    } catch (error) {
+      notifyApiError(error);
     }
   };
 

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { AxiosError } from "axios";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router-dom";
@@ -6,6 +7,7 @@ import * as gamesApi from "../src/api/games.api";
 import * as gameStateApi from "../src/api/game-state.api";
 import WaitingRoomPage from "../src/pages/WaitingRoomPage";
 import { useAuthStore } from "../src/store/auth.store";
+import { useToastStore } from "../src/store/toast.store";
 import { renderWithProviders } from "./test-utils";
 
 vi.mock("../src/api/games.api", () => ({
@@ -89,6 +91,28 @@ describe("WaitingRoomPage", () => {
 
     // Assert
     await waitFor(() => expect(gamesApi.setPlayerReady).toHaveBeenCalledWith("4"));
+  });
+
+  it("muestra un toast si marcarse listo falla", async () => {
+    // Arrange
+    const user = userEvent.setup();
+    useToastStore.getState().clearToasts();
+    vi.mocked(gamesApi.setPlayerReady).mockRejectedValue(
+      new AxiosError("Request failed", "ERR_BAD_REQUEST", undefined, undefined, {
+        status: 409,
+        data: { errors: ["No puedes marcarte listo."] },
+      } as never)
+    );
+    renderRoom();
+
+    // Act
+    await screen.findByText("alice");
+    await user.click(screen.getByRole("button", { name: "Marcarme listo" }));
+
+    // Assert
+    await waitFor(() =>
+      expect(useToastStore.getState().toasts[0]?.message).toBe("No puedes marcarte listo.")
+    );
   });
 
   it("el boton de iniciar aparece solo para el creador", async () => {

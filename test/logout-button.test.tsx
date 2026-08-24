@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import * as authApi from "../src/api/auth.api";
 import { LogoutButton } from "../src/components/auth/LogoutButton";
 import { useAuthStore } from "../src/store/auth.store";
+import { useToastStore } from "../src/store/toast.store";
 import { renderWithProviders } from "./test-utils";
 
 vi.mock("../src/api/auth.api", () => ({
@@ -47,6 +48,7 @@ describe("LogoutButton", () => {
   it("no limpia la sesion si el logout del backend falla", async () => {
     // Arrange
     const user = userEvent.setup();
+    useToastStore.getState().clearToasts();
     vi.mocked(authApi.logout).mockRejectedValue(new Error("red"));
     renderWithProviders(<LogoutButton />);
 
@@ -56,5 +58,6 @@ describe("LogoutButton", () => {
     // Assert
     await waitFor(() => expect(authApi.logout).toHaveBeenCalledTimes(1));
     expect(useAuthStore.getState().token).toBe("jwt-token");
+    expect(useToastStore.getState().toasts[0]?.message).toBe("Error inesperado.");
   });
 });
