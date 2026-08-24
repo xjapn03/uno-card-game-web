@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import type {
   Card,
+  CardColor,
   CardDrawnPayload,
   CardPlayedPayload,
   GameState as GameStateResponse,
@@ -43,6 +44,13 @@ interface GameStoreState {
   turnHistory: TurnEntry[];
   winner: string | null;
   scores: Record<string, number> | null;
+  /**
+   * Color activo tras un comodin. El backend NO persiste el color elegido
+   * (en card-play.validator.js la pila con wild acepta cualquier carta), asi
+   * que esto es SOLO UI: se fija al jugar yo un comodin (WildColorPicker) y
+   * se conserva con el broadcast; el comodin de un rival deja null.
+   */
+  activeColor: CardColor | null;
 
   // Setters base
   setGameId: (gameId: number) => void;
@@ -58,6 +66,7 @@ interface GameStoreState {
   setTurnHistory: (history: TurnEntry[]) => void;
   setWinner: (winner: string | null) => void;
   setScores: (scores: Record<string, number> | null) => void;
+  setActiveColor: (color: CardColor | null) => void;
   reset: () => void;
 
   // Reducers de hidratacion y eventos de socket
@@ -84,6 +93,7 @@ const initialState = {
   turnHistory: [] as TurnEntry[],
   winner: null as string | null,
   scores: null as Record<string, number> | null,
+  activeColor: null as CardColor | null,
 };
 
 /** Quita la PRIMERA copia de una carta (color+value) de la mano. */
@@ -108,6 +118,7 @@ export const useGameStore = create<GameStoreState>()((set) => ({
   setTurnHistory: (turnHistory) => set({ turnHistory }),
   setWinner: (winner) => set({ winner }),
   setScores: (scores) => set({ scores }),
+  setActiveColor: (activeColor) => set({ activeColor }),
   reset: () => set(initialState),
 
   hydrateFromState: (state) =>
@@ -154,6 +165,12 @@ export const useGameStore = create<GameStoreState>()((set) => ({
         card: payload.card,
         at: new Date().toISOString(),
       };
+      const isWild = payload.card.color === "wild";
+      const activeColor = isWild
+        ? isMine
+          ? state.activeColor
+          : null
+        : payload.card.color;
 
       if (payload.game_over) {
         const winnerName =
@@ -173,6 +190,7 @@ export const useGameStore = create<GameStoreState>()((set) => ({
             winnerName && payload.score != null
               ? { [winnerName]: payload.score }
               : state.scores,
+          activeColor,
           myHand: isMine
             ? removeFirst(state.myHand, payload.card)
             : state.myHand,
@@ -186,6 +204,7 @@ export const useGameStore = create<GameStoreState>()((set) => ({
         deckRemaining: payload.deck_remaining,
         players: nextPlayers,
         turnHistory: [...state.turnHistory, entry],
+        activeColor,
         myHand: isMine ? removeFirst(state.myHand, payload.card) : state.myHand,
       };
     }),

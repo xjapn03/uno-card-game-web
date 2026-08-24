@@ -1,0 +1,244 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { Route, Routes } from "react-router-dom";
+import * as gameStateApi from "../src/api/game-state.api";
+import GamePage from "../src/pages/GamePage";
+import { useAuthStore } from "../src/store/auth.store";
+import { useGameStore } from "../src/store/game.store";
+import { renderWithProviders } from "./test-utils";
+
+const socketMock = vi.hoisted(() => {
+  const listeners: Record<string, Array<(...args: unknown[]) => void>> = {};
+  const socket = {
+    emitted: [] as Array<[string, ...unknown[]]>,
+    on: (event: string, fn: (...args: unknown[]) => void) => {
+      (listeners[event] ??= []).push(fn);
+      return socket;
+    },
+    off: () => socket,
+    emit: (event: string, ...args: unknown[]) => {
+      socket.emitted.push([event, ...args]);
+      return socket;
+    },
+    connect: () => {
+      (listeners["connect"] ?? []).forEach((fn) => fn());
+      return socket;
+    },
+    disconnect: () => socket,
+  };
+  const reset = () => {
+    socket.emitted.length = 0;
+    Object.keys(listeners).forEach((key) => delete listeners[key]);
+  };
+  return { socket, reset };
+});
+
+vi.mock("../src/sockets/socket", () => ({
+  getSocket: () => socketMock.socket,
+  connectSocket: vi.fn(() => socketMock.socket.connect()),
+  disconnectSocket: vi.fn(),
+}));
+
+vi.mock("../src/api/game-state.api", () => ({
+  getGameState: vi.fn(),
+  getPlayers: vi.fn(),
+  getCurrentPlayer: vi.fn(),
+  getTopCard: vi.fn(),
+  getScores: vi.fn(),
+  getHand: vi.fn(),
+  getHistory: vi.fn(),
+}));
+
+const stateResponse = {
+  game_id: 4,
+  state: "active",
+  current_player: "alice",
+  direction: 1,
+  players: {
+    alice: { cards: 3, uno_called: false },
+    bob: { cards: 4, uno_called: false },
+  },
+  top_card: { color: "red", value: "7" },
+  deck_remaining: 40,
+  turn_history: [],
+  winner: null,
+  scores: null,
+};
+
+const renderTable = () =>
+  renderWithProviders(
+    <Routes>
+      <Route path="/games/:id/table" element={<GamePage />} />
+      <Route path="/" element={<p>lobby</p>} />
+    </Routes>,
+    "/games/4/table"
+  );
+
+const mockHydration = ({ hand, state = stateResponse, winner }: { hand: unknown[]; state?: typeof stateResponse; winner?: boolean }) => {
+  vi.mocked(gameStateApi.getGameState).mockResolvedValue({
+    data: winner
+      ? { ...state, state: "finished", winner: "bob", scores: { alice: 40, bob: 120 } }
+      : state,
+  } as never);
+  vi.mocked(gameStateApi.getHand).mockResolvedValue({
+    data: { game_id: 4, user_id: 1, count: hand.length, hand },
+  } as never);
+  vi.mocked(gameStateApi.getPlayers).mockResolvedValue({
+    data: {
+      game_id: 4,
+      players: [
+        { user_id: 1, user: "alice", is_ready: true },
+        { user_id: 2, user: "bob", is_ready: true },
+      ],
+    },
+  } as never);
+};
+
+describe("GamePage (mesa completa)", () => {
+  beforeEach(() => {
+    socketMock.reset();
+    vi.clearAllMocks();
+    useGameStore.getState().reset();
+    useAuthStore.getState().setSession("token", { username: "alice", email: "a@b.c" });
+  });
+
+  it("hidrata y muestra mano, mazo, descarte y oponentes", async () => {
+    // Arrange
+    mockHydration({ hand: [{ color: "red", value: "9" }] });
+
+    // Act
+    renderTable();
+
+    // Assert
+    expect(await screen.findByTestId("card-red-9")).toBeInTheDocument();
+    expect(screen.getByTestId("deck-count")).toHaveTextContent("40");
+    expect(screen.getByTestId("card-red-7")).toBeInTheDocument();
+    expect(screen.getByTestId("seat-bob")).toBeInTheDocument();
+  });
+
+  it("indica 'Tu turno' cuando es mi turno", async () => {
+    // Arrange
+    mockHydration({ hand: [{ color: "red", value: "9" }] });
+
+    // Act
+    renderTable();
+
+    // Assert
+    expect(await screen.findByTestId("turn-indicator")).toHaveTextContent("Tu turno");
+  });
+
+  it("juega una carta normal emitiendo play-card", async () => {
+    // Arrange
+    const user = userEvent.setup();
+    mockHydration({ hand: [{ color: "red", value: "9" }] });
+
+    // Act
+    renderTable();
+    await screen.findByTestId("card-red-9");
+    await user.click(screen.getByTestId("card-red-9"));
+
+    // Assert
+    await waitFor(() =>
+      expect(socketMock.socket.emitted).toContainEqual([
+        "play-card",
+        { gameId: "4", card: { color: "red", value: "9" } },
+      ])
+    );
+  });
+
+  it("jugar un comodin abre el selector de color y emite la wild real", async () => {
+    // Arrange
+    const user = userEvent.setup();
+    mockHydration({ hand: [{ color: "wild", value: "wild" }] });
+
+    // Act
+    renderTable();
+    await screen.findByTestId("card-wild-wild");
+    await user.click(screen.getByTestId("card-wild-wild"));
+    expect(await screen.findByText("Elige un color")).toBeInTheDocument();
+    await user.click(screen.getByTestId("color-yellow"));
+
+    // Assert
+    await waitFor(() =>
+      expect(socketMock.socket.emitted).toContainEqual([
+        "play-card",
+        { gameId: "4", card: { color: "wild", value: "wild" } },
+      ])
+    );
+    expect(useGameStore.getState().activeColor).toBe("yellow");
+  });
+
+  it("roba del mazo cuando no hay jugables", async () => {
+    // Arrange
+    const user = userEvent.setup();
+    mockHydration({ hand: [{ color: "blue", value: "3" }] });
+
+    // Act
+    renderTable();
+    await screen.findByTestId("deck-back");
+    await user.click(screen.getByTestId("deck-back"));
+
+    // Assert
+    await waitFor(() => expect(socketMock.socket.emitted).toContainEqual(["draw-card", "4"]));
+  });
+
+  it("muestra el boton UNO con 1 carta y emite say-uno", async () => {
+    // Arrange
+    const user = userEvent.setup();
+    mockHydration({ hand: [{ color: "red", value: "9" }] });
+
+    // Act
+    renderTable();
+    await screen.findByTestId("card-red-9");
+    await user.click(screen.getByRole("button", { name: "UNO!" }));
+
+    // Assert
+    await waitFor(() => expect(socketMock.socket.emitted).toContainEqual(["say-uno", "4"]));
+  });
+
+  it("muestra el boton Desafiar sobre un rival con 1 carta y emite challenge-uno", async () => {
+    // Arrange
+    const user = userEvent.setup();
+    const state = {
+      ...stateResponse,
+      players: {
+        alice: { cards: 3, uno_called: false },
+        bob: { cards: 1, uno_called: false },
+      },
+    };
+    mockHydration({ hand: [{ color: "red", value: "9" }], state });
+
+    // Act
+    renderTable();
+    const challenge = await screen.findByRole("button", { name: "Desafiar" });
+    await user.click(challenge);
+
+    // Assert
+    await waitFor(() =>
+      expect(socketMock.socket.emitted).toContainEqual([
+        "challenge-uno",
+        { gameId: "4", challengedUserId: 2 },
+      ])
+    );
+  });
+
+  it("muestra el modal de fin de partida con ganador y vuelve al lobby", async () => {
+    // Arrange
+    const user = userEvent.setup();
+    mockHydration({ hand: [{ color: "red", value: "9" }], winner: true });
+
+    // Act
+    renderTable();
+
+    // Assert
+    expect(await screen.findByText(/Gano bob/)).toBeInTheDocument();
+    expect(screen.getByTestId("score-bob")).toHaveTextContent("120");
+
+    // Act: volver al lobby
+    await user.click(screen.getByRole("button", { name: "Volver al lobby" }));
+
+    // Assert
+    expect(await screen.findByText("lobby")).toBeInTheDocument();
+  });
+});

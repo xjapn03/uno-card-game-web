@@ -211,6 +211,70 @@ describe("game.store · reducers de eventos de socket", () => {
     });
   });
 
+  describe("activeColor (comodin: color elegido solo en la UI)", () => {
+    it("una carta de color fija el color activo", () => {
+      // Arrange
+      seedStore();
+
+      // Act
+      useGameStore.getState().applyCardPlayed({
+        user_id: 1,
+        user: "alice",
+        card: { color: "green", value: "3" },
+        message: "Card played successfully",
+        current_player: "bob",
+        direction: 1,
+        deck_remaining: 39,
+        cards: 2,
+      });
+
+      // Assert
+      expect(useGameStore.getState().activeColor).toBe("green");
+    });
+
+    it("mi comodin conserva el color que elegí en la UI", () => {
+      // Arrange
+      seedStore();
+      useGameStore.getState().setActiveColor("yellow");
+
+      // Act
+      useGameStore.getState().applyCardPlayed({
+        user_id: 1,
+        user: "alice",
+        card: { color: "wild", value: "wild" },
+        message: "Card played successfully",
+        current_player: "bob",
+        direction: 1,
+        deck_remaining: 39,
+        cards: 2,
+      });
+
+      // Assert
+      expect(useGameStore.getState().activeColor).toBe("yellow");
+    });
+
+    it("el comodin de un rival deja el color activo en null (desconocido)", () => {
+      // Arrange
+      seedStore();
+      useGameStore.getState().setActiveColor("yellow");
+
+      // Act
+      useGameStore.getState().applyCardPlayed({
+        user_id: 2,
+        user: "bob",
+        card: { color: "wild", value: "wild4" },
+        message: "Card played successfully",
+        current_player: "alice",
+        direction: 1,
+        deck_remaining: 39,
+        cards: 5,
+      });
+
+      // Assert
+      expect(useGameStore.getState().activeColor).toBeNull();
+    });
+  });
+
   describe("applyUnoSaid / applyUnoChallenged", () => {
     it("marca unoCalled del jugador que dijo UNO", () => {
       // Arrange
