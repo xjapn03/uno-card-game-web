@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { cardLabel } from "../../game/card-label";
 import type { Card as UnoCard, CardColor } from "../../types";
 
@@ -8,6 +9,8 @@ interface CardProps {
   dimmed?: boolean;
   onClick?: () => void;
   className?: string;
+  /** Override responsive de tamano/rotacion (useResponsiveHand). */
+  style?: CSSProperties;
 }
 
 const colorClasses: Record<CardColor, string> = {
@@ -37,11 +40,13 @@ export const Card = ({
   dimmed,
   onClick,
   className = "",
+  style,
 }: CardProps) => {
   if (faceDown || !card) {
     return (
       <div
         data-testid="card-back"
+        style={style}
         className={`flex h-28 w-20 shrink-0 items-center justify-center rounded-xl bg-slate-700 ring-1 ring-slate-500 ${className}`}
       >
         <div className="h-16 w-12 rounded-lg bg-slate-600/60" />
@@ -57,6 +62,7 @@ export const Card = ({
       data-testid={`card-${card.color}-${card.value}`}
       onClick={onClick}
       disabled={!onClick}
+      style={style}
       className={`relative flex h-28 w-20 shrink-0 items-center justify-center rounded-xl border-b-4 p-1.5 transition-transform ${colorClasses[card.color]} ${textClasses[card.color]} ${
         dimmed ? "opacity-40" : ""
       } ${playable ? "ring-2 ring-white" : ""} ${
