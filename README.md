@@ -158,6 +158,9 @@ Resueltos (merged en `UNO-capstone/develop`):
 2. **Payloads de socket enriquecidos** (`withTurnInfo` en `game.socket.js`):
    `current_player`, `direction`, `deck_remaining`, `cards`
    (`feature/fe-socket-state-payloads`).
+3. **Invalidacion de cache por escritura** (`fix/cache-invalidate-on-write`):
+   el memoize se limpia ante POST/PUT/DELETE exitosos, evitando `/players` y
+   `/games/:id` stale en la sala (se elimino el workaround `cacheBust`).
 
 Recomendados (no bloquean el MVP):
 

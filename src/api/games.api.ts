@@ -14,12 +14,7 @@ import type {
 
 export const listGames = () => http.get<Game[]>("/games");
 
-/**
- * Detalle de un juego. `cacheBust` salta la cache GET del backend (memoize):
- * la sala de espera necesita ver el cambio waiting -> active tras /start.
- */
-export const getGame = (gameId: number | string, opts?: { cacheBust?: boolean }) =>
-  http.get<Game>(`/games/${gameId}${opts?.cacheBust ? `?_t=${Date.now()}` : ""}`);
+export const getGame = (gameId: number | string) => http.get<Game>(`/games/${gameId}`);
 
 export const createGame = (data: CreateGameRequest) =>
   http.post<CreateGameResponse>("/games", data);

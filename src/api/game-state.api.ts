@@ -12,15 +12,8 @@ import type {
 export const getGameState = (gameId: number | string) =>
   http.get<GameState>(`/games/${gameId}/state`);
 
-/**
- * Roster de jugadores. `cacheBust` agrega un query unico para saltarse la
- * cache GET del backend (memoize + ETag): la sala de espera necesita datos
- * frescos tras /ready y /start, que hoy no invalidan la cache.
- */
-export const getPlayers = (gameId: number | string, opts?: { cacheBust?: boolean }) =>
-  http.get<PlayersResponse>(
-    `/games/${gameId}/players${opts?.cacheBust ? `?_t=${Date.now()}` : ""}`
-  );
+export const getPlayers = (gameId: number | string) =>
+  http.get<PlayersResponse>(`/games/${gameId}/players`);
 
 export const getCurrentPlayer = (gameId: number | string) =>
   http.get<CurrentPlayerResponse>(`/games/${gameId}/current-player`);

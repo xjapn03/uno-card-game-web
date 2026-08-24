@@ -13,7 +13,7 @@ export const useGames = () =>
 export const useGame = (gameId: number | string | undefined) =>
   useQuery({
     queryKey: ["game", gameId],
-    queryFn: async () => (await gamesApi.getGame(gameId!, { cacheBust: true })).data,
+    queryFn: async () => (await gamesApi.getGame(gameId!)).data,
     enabled: Boolean(gameId),
   });
 
