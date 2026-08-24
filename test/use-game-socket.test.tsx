@@ -42,10 +42,10 @@ const socketMock = vi.hoisted(() => {
 vi.mock("../src/sockets/socket", () => ({
   getSocket: () => socketMock.socket,
   connectSocket: vi.fn(() => socketMock.socket.connect()),
-  disconnectSocket: vi.fn(),
+  resetSocket: vi.fn(),
 }));
 
-import { connectSocket, disconnectSocket } from "../src/sockets/socket";
+import { connectSocket, resetSocket } from "../src/sockets/socket";
 
 const renderGameSocket = (gameId: number | string, queryClient: QueryClient) => {
   const wrapper = ({ children }: { children?: ReactNode }) => (
@@ -163,7 +163,7 @@ describe("useGameSocket", () => {
     });
   });
 
-  it("al desmontar desconecta el socket", () => {
+  it("al desmontar resetea el socket (sala limpia para la siguiente partida)", () => {
     // Arrange
     const queryClient = new QueryClient();
     const { unmount } = renderGameSocket(4, queryClient);
@@ -172,7 +172,7 @@ describe("useGameSocket", () => {
     unmount();
 
     // Assert
-    expect(disconnectSocket).toHaveBeenCalledTimes(1);
+    expect(resetSocket).toHaveBeenCalledTimes(1);
   });
 
   it("connect_error con token invalido limpia la sesion y redirige a login", () => {

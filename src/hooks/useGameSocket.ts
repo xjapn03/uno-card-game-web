@@ -1,6 +1,6 @@
 import { useMemo, useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { getSocket, connectSocket, disconnectSocket } from "../sockets/socket";
+import { getSocket, connectSocket, resetSocket } from "../sockets/socket";
 import * as gameEvents from "../sockets/game-events";
 import { useAuthStore } from "../store/auth.store";
 import type { Card, CardColor, DealRequest } from "../types";
@@ -83,7 +83,11 @@ export const useGameSocket = (gameId: number | string) => {
       socket.off("uno-challenged", gameEvents.applyUnoChallenged);
       socket.off("hand-updated", gameEvents.applyHandUpdated);
       socket.off("error", gameEvents.onSocketError);
-      disconnectSocket();
+      // resetSocket (no solo disconnect) al desmontar la mesa: la proxima
+      // partida crea un socket NUEVO (conexion + join limpios) y no queda en
+      // la sala de la partida anterior (evita eventos viejos corrompiendo el
+      // store de la nueva partida).
+      resetSocket();
     };
   }, [gameId, queryClient]);
 

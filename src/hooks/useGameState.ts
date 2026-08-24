@@ -60,13 +60,26 @@ export const useHydrateGame = (gameId: number | string) => {
   const setMyIdentity = useGameStore((s) => s.setMyIdentity);
   const setUsernameById = useGameStore((s) => s.setUsernameById);
 
+  // Al cambiar de partida (p. ej. termina una y se entra a otra) se reinicia
+  // el store: evita que queden cartas/estado de la partida anterior mientras
+  // el /state de la nueva llega (cache cruzada entre partidas).
+  useEffect(() => {
+    const currentGame = useGameStore.getState().gameId;
+    if (currentGame !== null && String(currentGame) !== String(gameId)) {
+      useGameStore.getState().reset();
+    }
+  }, [gameId]);
+
   useEffect(() => {
     if (!state) return;
-    // Guard anti-carrera: si el snapshot de /state llega DESPUES de que un
-    // evento de socket ya avanzo la partida (mas historial en vivo), se
-    // ignora para no retroceder currentPlayer/topCard (PLAN-FRONTEND §6.1).
-    const liveHistory = useGameStore.getState().turnHistory.length;
-    if (state.turn_history.length < liveHistory) return;
+    const store = useGameStore.getState();
+    const sameGame = String(store.gameId) === String(state.game_id);
+    // Guard anti-carrera SOLO dentro de la MISMA partida: si el snapshot de
+    // /state llega despues de que un evento de socket ya avanzo la partida
+    // (mas historial en vivo), se ignora para no retroceder currentPlayer/topCard.
+    // Un snapshot de OTRA partida SIEMPRE hidrata (evita cache cruzada entre
+    // partidas: al terminar una y entrar a otra, no quedan cartas viejas).
+    if (sameGame && state.turn_history.length < store.turnHistory.length) return;
     hydrateFromState(state);
   }, [state, hydrateFromState]);
 

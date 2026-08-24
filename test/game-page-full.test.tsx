@@ -37,7 +37,7 @@ const socketMock = vi.hoisted(() => {
 vi.mock("../src/sockets/socket", () => ({
   getSocket: () => socketMock.socket,
   connectSocket: vi.fn(() => socketMock.socket.connect()),
-  disconnectSocket: vi.fn(),
+  resetSocket: vi.fn(),
 }));
 
 vi.mock("../src/api/game-state.api", () => ({
