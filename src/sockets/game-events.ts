@@ -1,4 +1,5 @@
 import { useGameStore } from "../store/game.store";
+import { useToastStore } from "../store/toast.store";
 import type {
   CardDrawnPayload,
   CardPlayedPayload,
@@ -42,7 +43,9 @@ export const applyUnoChallenged = (payload: UnoChallengedPayload) => {
 };
 
 export const onSocketError = (payload: SocketErrorPayload) => {
-  // TODO(fe-error-handling-and-toasts): toast con payload.errors y revertir
-  // cualquier actualizacion optimista (§6.4).
-  void payload;
+  // Errores de negocio (jugada invalida, fuera de turno, etc.): son mensajes
+  // de dominio, no fallos de conexion. Se muestran como toast. El store no
+  // cambio (no hubo broadcast), asi que no hay optimismo que revertir.
+  const message = payload.errors.join(" ");
+  useToastStore.getState().addError(message || "Error del servidor.");
 };

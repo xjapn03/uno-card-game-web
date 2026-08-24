@@ -6,6 +6,7 @@ import {
   onSocketError,
 } from "../src/sockets/game-events";
 import { useGameStore } from "../src/store/game.store";
+import { useToastStore } from "../src/store/toast.store";
 
 describe("game-events · adaptadores al store", () => {
   beforeEach(() => {
@@ -63,10 +64,17 @@ describe("game-events · adaptadores al store", () => {
     expect(s.deckRemaining).toBe(36);
   });
 
-  it("onSocketError no revierte nada aun (stub del feature de toasts)", () => {
-    // Act (no debe lanzar)
-    expect(() =>
-      onSocketError({ statusCode: 403, errors: ["No es tu turno."] })
-    ).not.toThrow();
+  it("onSocketError agrega un toast con el error del backend", () => {
+    // Arrange
+    useToastStore.getState().clearToasts();
+
+    // Act
+    onSocketError({ statusCode: 403, errors: ["No es tu turno."] });
+
+    // Assert
+    const toasts = useToastStore.getState().toasts;
+    expect(toasts).toHaveLength(1);
+    expect(toasts[0].type).toBe("error");
+    expect(toasts[0].message).toBe("No es tu turno.");
   });
 });
