@@ -126,9 +126,10 @@ Estado de ramas (ver `PLAN-FRONTEND-UNO-CAPSTONE.md` §13):
 
 - ✅ `fe-auth-flow` — login/registro/logout + auth.store (merged a develop)
 - ✅ `fe-lobby-and-waiting-room` — listar/crear/unirse/ready/start (merged)
-- 🚧 `fe-socket-integration` — useGameSocket, game.store, reconexion (en curso)
-- ⏳ `fe-game-table-ui`, `fe-gsap-animations`, `fe-responsive-mobile`,
-  `fe-error-handling-and-toasts`, `fe-e2e-playwright`
+- ✅ `fe-socket-integration` — useGameSocket, game.store, reconexion (merged)
+- 🚧 `fe-game-table-ui` — mesa completa (mano, mazo, descarte, turno, UNO, modales)
+- ⏳ `fe-gsap-animations`, `fe-responsive-mobile`, `fe-error-handling-and-toasts`,
+  `fe-e2e-playwright`
 
 Commits en Conventional Commits, tests primero donde aplique (AAA).
 
