@@ -255,8 +255,38 @@ describe("GamePage (mesa completa)", () => {
     );
   });
 
-  it("muestra el modal de fin de partida con ganador y vuelve al lobby", async () => {
+  it("abre el panel de historial con los movimientos", async () => {
     // Arrange
+    const user = userEvent.setup();
+    mockHydration({ hand: [{ color: "red", value: "9" }] });
+    renderTable();
+    await screen.findByTestId("player-hand");
+
+    // Act: se registra una jugada y se abre el panel
+    act(() =>
+      useGameStore.getState().applyCardPlayed({
+        user_id: 2,
+        user: "bob",
+        card: { color: "green", value: "4" },
+        message: "ok",
+        current_player: "bob",
+        direction: 1,
+        deck_remaining: 86,
+        cards: 6,
+      })
+    );
+    await user.click(screen.getByRole("button", { name: "Historial" }));
+
+    // Assert
+    expect(screen.getByTestId("history-panel")).toBeInTheDocument();
+    expect(screen.getByText("bob jugo un 4 verde")).toBeInTheDocument();
+
+    // Act: se cierra
+    await user.click(screen.getByRole("button", { name: "Cerrar historial" }));
+    expect(screen.queryByTestId("history-panel")).not.toBeInTheDocument();
+  });
+
+  it("muestra el modal de fin de partida con ganador y vuelve al lobby", async () => {    // Arrange
     const user = userEvent.setup();
     mockHydration({ hand: [{ color: "red", value: "9" }], winner: true });
 

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { History } from "lucide-react";
 import { getPlayableCards } from "../game/card-play";
 import { useGameSocket } from "../hooks/useGameSocket";
 import { useHydrateGame } from "../hooks/useGameState";
@@ -14,6 +15,7 @@ import { Deck } from "../components/cards/Deck";
 import { DiscardPile } from "../components/cards/DiscardPile";
 import { PlayerSeat } from "../components/table/PlayerSeat";
 import { TurnIndicator } from "../components/table/TurnIndicator";
+import { HistoryPanel } from "../components/table/HistoryPanel";
 import { WildColorPicker } from "../components/modals/WildColorPicker";
 import { GameOverModal } from "../components/modals/GameOverModal";
 
@@ -52,10 +54,12 @@ export default function GamePage() {
   const activeColor = useGameStore((state) => state.activeColor);
   const winner = useGameStore((state) => state.winner);
   const scores = useGameStore((state) => state.scores);
+  const turnHistory = useGameStore((state) => state.turnHistory);
   const setActiveColor = useGameStore((state) => state.setActiveColor);
 
   const [pendingWild, setPendingWild] = useState<Card | null>(null);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const drawGuard = useTapGuard();
 
   // Al cambiar la mano (jugada/robo confirmados) se limpia la seleccion.
@@ -216,6 +220,36 @@ export default function GamePage() {
         >
           Jugar
         </Button>
+      )}
+
+      <button
+        type="button"
+        onClick={() => setHistoryOpen((open) => !open)}
+        aria-expanded={historyOpen}
+        className="fixed bottom-24 left-4 z-30 flex min-h-11 items-center gap-2 rounded-full bg-slate-900 px-4 text-sm font-semibold text-slate-300 ring-1 ring-slate-700 transition-colors hover:bg-slate-800"
+      >
+        <History className="size-4" aria-hidden="true" />
+        Historial
+      </button>
+
+      {historyOpen && (
+        <>
+          <div
+            className="fixed inset-0 z-40 bg-slate-950/60 md:hidden"
+            onClick={() => setHistoryOpen(false)}
+            aria-hidden="true"
+          />
+          <aside
+            data-testid="history-drawer"
+            className="fixed inset-x-0 bottom-0 z-40 h-72 overflow-hidden rounded-t-2xl bg-slate-900 shadow-xl ring-1 ring-slate-700 md:inset-y-0 md:right-0 md:h-auto md:w-80 md:rounded-none"
+          >
+            <HistoryPanel
+              entries={turnHistory}
+              usernameById={usernameById}
+              onClose={() => setHistoryOpen(false)}
+            />
+          </aside>
+        </>
       )}
 
       {/* Overlay fijo para las cartas voladoras (clonadas), sin capturar eventos. */}
