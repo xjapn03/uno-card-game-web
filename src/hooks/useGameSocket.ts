@@ -1,0 +1,83 @@
+import { useMemo, useEffect, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { getSocket, connectSocket, disconnectSocket } from "../sockets/socket";
+import * as gameEvents from "../sockets/game-events";
+import type { Card, DealRequest } from "../types";
+
+export interface GameSocketActions {
+  deal: (options?: DealRequest) => void;
+  playCard: (card: Card) => void;
+  drawCard: () => void;
+  sayUno: () => void;
+  challengeUno: (challengedUserId: number) => void;
+}
+
+/**
+ * Ciclo de vida de la conexion de socket en la mesa (PLAN-FRONTEND §5.1):
+ *  - Conecta con el token del handshake ({ auth: { token } } en socket.ts).
+ *  - Emite "join" en CADA "connect" (inicial y reconexiones). Es del CLIENTE:
+ *    socket.join() del servidor no persiste entre reconexiones.
+ *  - "cards-dealt" NO trae el estado -> invalida /state + /hand para que las
+ *    queries rehidraten el store (useHydrateGame).
+ *  - El resto de eventos actualizan el store via game-events.ts.
+ *  - Al desmontar remueve listeners y desconecta.
+ */
+export const useGameSocket = (gameId: number | string) => {
+  const queryClient = useQueryClient();
+  const [isConnected, setIsConnected] = useState(false);
+
+  useEffect(() => {
+    const socket = getSocket();
+
+    const onConnect = () => {
+      setIsConnected(true);
+      socket.emit("join", gameId);
+      queryClient.invalidateQueries({ queryKey: ["game-state", gameId] });
+      queryClient.invalidateQueries({ queryKey: ["hand", gameId] });
+    };
+    const onDisconnect = () => setIsConnected(false);
+    const onCardsDealt = () => {
+      queryClient.invalidateQueries({ queryKey: ["game-state", gameId] });
+      queryClient.invalidateQueries({ queryKey: ["hand", gameId] });
+    };
+
+    socket.on("connect", onConnect);
+    socket.on("disconnect", onDisconnect);
+    socket.on("player-joined", gameEvents.applyPlayerJoined);
+    socket.on("cards-dealt", onCardsDealt);
+    socket.on("card-played", gameEvents.applyCardPlayed);
+    socket.on("card-drawn", gameEvents.applyCardDrawn);
+    socket.on("uno-said", gameEvents.applyUnoSaid);
+    socket.on("uno-challenged", gameEvents.applyUnoChallenged);
+    socket.on("error", gameEvents.onSocketError);
+
+    connectSocket();
+
+    return () => {
+      socket.off("connect", onConnect);
+      socket.off("disconnect", onDisconnect);
+      socket.off("player-joined", gameEvents.applyPlayerJoined);
+      socket.off("cards-dealt", onCardsDealt);
+      socket.off("card-played", gameEvents.applyCardPlayed);
+      socket.off("card-drawn", gameEvents.applyCardDrawn);
+      socket.off("uno-said", gameEvents.applyUnoSaid);
+      socket.off("uno-challenged", gameEvents.applyUnoChallenged);
+      socket.off("error", gameEvents.onSocketError);
+      disconnectSocket();
+    };
+  }, [gameId, queryClient]);
+
+  const actions: GameSocketActions = useMemo(
+    () => ({
+      deal: (options) => getSocket().emit("deal", { gameId, options }),
+      playCard: (card) => getSocket().emit("play-card", { gameId, card }),
+      drawCard: () => getSocket().emit("draw-card", gameId),
+      sayUno: () => getSocket().emit("say-uno", gameId),
+      challengeUno: (challengedUserId) =>
+        getSocket().emit("challenge-uno", { gameId, challengedUserId }),
+    }),
+    [gameId]
+  );
+
+  return { isConnected, actions };
+};

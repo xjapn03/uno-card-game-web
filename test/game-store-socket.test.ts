@@ -1,0 +1,249 @@
+import { beforeEach, describe, expect, it } from "vitest";
+import { useGameStore } from "../src/store/game.store";
+import type { CardPlayedPayload, GameState as GameStateResponse } from "../src/types";
+
+const seedStore = () => {
+  const store = useGameStore.getState();
+  store.reset();
+  store.setGameId(4);
+  store.setStatus("active");
+  store.setMyIdentity(1, "alice");
+  store.setUsernameById({ 1: "alice", 2: "bob" });
+  store.setPlayers({
+    alice: { cardCount: 3, unoCalled: false },
+    bob: { cardCount: 5, unoCalled: false },
+  });
+  store.setMyHand([
+    { color: "red", value: "3" },
+    { color: "blue", value: "5" },
+    { color: "yellow", value: "skip" },
+  ]);
+  store.setTopCard({ color: "red", value: "7" });
+  store.setDirection(1);
+  store.setCurrentPlayer("alice");
+  store.setDeckRemaining(40);
+};
+
+describe("game.store · reducers de eventos de socket", () => {
+  beforeEach(() => {
+    useGameStore.getState().reset();
+  });
+
+  describe("hydrateFromState", () => {
+    it("mapea el estado publico de GET /state al store", () => {
+      // Arrange
+      const state: GameStateResponse = {
+        game_id: 4,
+        state: "active",
+        current_player: "bob",
+        direction: -1,
+        players: {
+          alice: { cards: 3, uno_called: true },
+          bob: { cards: 5, uno_called: false },
+        },
+        top_card: { color: "green", value: "8" },
+        deck_remaining: 33,
+        turn_history: [],
+        winner: null,
+        scores: null,
+      };
+
+      // Act
+      useGameStore.getState().hydrateFromState(state);
+
+      // Assert
+      const s = useGameStore.getState();
+      expect(s.status).toBe("active");
+      expect(s.currentPlayer).toBe("bob");
+      expect(s.direction).toBe(-1);
+      expect(s.topCard).toEqual({ color: "green", value: "8" });
+      expect(s.deckRemaining).toBe(33);
+      expect(s.players).toEqual({
+        alice: { cardCount: 3, unoCalled: true },
+        bob: { cardCount: 5, unoCalled: false },
+      });
+    });
+  });
+
+  describe("applyPlayerJoined", () => {
+    it("agrega el jugador al roster y a usernameById", () => {
+      // Arrange
+      useGameStore.getState().setMyIdentity(1, "alice");
+      useGameStore.getState().setPlayers({ alice: { cardCount: 2, unoCalled: false } });
+
+      // Act
+      useGameStore.getState().applyPlayerJoined({ user_id: 3, user: "carlos" });
+
+      // Assert
+      const s = useGameStore.getState();
+      expect(s.usernameById[3]).toBe("carlos");
+      expect(s.players.carlos).toEqual({ cardCount: 0, unoCalled: false });
+    });
+  });
+
+  describe("applyCardPlayed", () => {
+    it("actualiza mesa, turno, mazo y conteo del jugador", () => {
+      // Arrange
+      seedStore();
+      const payload: CardPlayedPayload = {
+        user_id: 1,
+        user: "alice",
+        card: { color: "red", value: "3" },
+        message: "Card played successfully",
+        current_player: "bob",
+        direction: 1,
+        deck_remaining: 39,
+        cards: 2,
+      };
+
+      // Act
+      useGameStore.getState().applyCardPlayed(payload);
+
+      // Assert
+      const s = useGameStore.getState();
+      expect(s.topCard).toEqual({ color: "red", value: "3" });
+      expect(s.currentPlayer).toBe("bob");
+      expect(s.deckRemaining).toBe(39);
+      expect(s.players.alice.cardCount).toBe(2);
+      expect(s.myHand).toEqual([
+        { color: "blue", value: "5" },
+        { color: "yellow", value: "skip" },
+      ]);
+      expect(s.turnHistory.at(-1)).toMatchObject({ type: "play", userId: 1 });
+    });
+
+    it("no toca la mano propia cuando juega otro jugador", () => {
+      // Arrange
+      seedStore();
+      const payload: CardPlayedPayload = {
+        user_id: 2,
+        user: "bob",
+        card: { color: "red", value: "7" },
+        message: "Card played successfully",
+        current_player: "alice",
+        direction: 1,
+        deck_remaining: 39,
+        cards: 4,
+      };
+
+      // Act
+      useGameStore.getState().applyCardPlayed(payload);
+
+      // Assert
+      expect(useGameStore.getState().myHand).toHaveLength(3);
+      expect(useGameStore.getState().players.bob.cardCount).toBe(4);
+    });
+
+    it("cierra la partida con game_over (ganador + puntaje)", () => {
+      // Arrange
+      seedStore();
+      const payload: CardPlayedPayload = {
+        user_id: 2,
+        user: "bob",
+        card: { color: "red", value: "7" },
+        message: "Card played successfully",
+        game_over: true,
+        winner: 2,
+        score: 120,
+        current_player: "bob",
+        direction: 1,
+        deck_remaining: 39,
+        cards: 0,
+      };
+
+      // Act
+      useGameStore.getState().applyCardPlayed(payload);
+
+      // Assert
+      const s = useGameStore.getState();
+      expect(s.status).toBe("finished");
+      expect(s.winner).toBe("bob");
+      expect(s.scores).toEqual({ bob: 120 });
+    });
+  });
+
+  describe("applyCardDrawn", () => {
+    it("agrega la carta a la mano propia solo si soy yo", () => {
+      // Arrange
+      seedStore();
+      const drawn = { color: "wild", value: "wild4" } as const;
+
+      // Act
+      useGameStore.getState().applyCardDrawn({
+        user_id: 1,
+        user: "alice",
+        message: "Card drawn successfully",
+        card: drawn,
+        current_player: "bob",
+        direction: 1,
+        deck_remaining: 38,
+        cards: 4,
+      });
+
+      // Assert
+      const s = useGameStore.getState();
+      expect(s.myHand).toHaveLength(4);
+      expect(s.myHand.at(-1)).toEqual(drawn);
+      expect(s.deckRemaining).toBe(38);
+      expect(s.players.alice.cardCount).toBe(4);
+    });
+
+    it("no revela la carta robada por un rival (solo el conteo)", () => {
+      // Arrange
+      seedStore();
+
+      // Act
+      useGameStore.getState().applyCardDrawn({
+        user_id: 2,
+        user: "bob",
+        message: "Card drawn successfully",
+        card: { color: "green", value: "9" },
+        current_player: "alice",
+        direction: 1,
+        deck_remaining: 38,
+        cards: 6,
+      });
+
+      // Assert
+      const s = useGameStore.getState();
+      expect(s.myHand).toHaveLength(3);
+      expect(s.players.bob.cardCount).toBe(6);
+    });
+  });
+
+  describe("applyUnoSaid / applyUnoChallenged", () => {
+    it("marca unoCalled del jugador que dijo UNO", () => {
+      // Arrange
+      seedStore();
+
+      // Act
+      useGameStore.getState().applyUnoSaid({ user_id: 2, user: "bob", message: "UNO said successfully" });
+
+      // Assert
+      expect(useGameStore.getState().players.bob.unoCalled).toBe(true);
+    });
+
+    it("aplica la penalidad del desafio al desafiado", () => {
+      // Arrange
+      seedStore();
+
+      // Act
+      useGameStore.getState().applyUnoChallenged({
+        user_id: 1,
+        user: "alice",
+        message: "Challenge successful",
+        challenged: 2,
+        penalty_cards: 2,
+        current_player: "bob",
+        direction: 1,
+        deck_remaining: 36,
+        cards: 7,
+      });
+
+      // Assert
+      const s = useGameStore.getState();
+      expect(s.players.bob.cardCount).toBe(7);
+      expect(s.deckRemaining).toBe(36);
+    });
+  });
+});

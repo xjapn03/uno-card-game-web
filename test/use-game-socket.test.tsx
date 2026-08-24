@@ -1,0 +1,148 @@
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { renderHook, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { ReactNode } from "react";
+import { useGameSocket } from "../src/hooks/useGameSocket";
+import { useGameStore } from "../src/store/game.store";
+import type { CardPlayedPayload } from "../src/types";
+
+const socketMock = vi.hoisted(() => {
+  const listeners: Record<string, Array<(...args: unknown[]) => void>> = {};
+  const socket = {
+    emitted: [] as Array<[string, ...unknown[]]>,
+    on: (event: string, fn: (...args: unknown[]) => void) => {
+      (listeners[event] ??= []).push(fn);
+      return socket;
+    },
+    off: (event: string, fn?: (...args: unknown[]) => void) => {
+      listeners[event] = fn ? (listeners[event] ?? []).filter((f) => f !== fn) : [];
+      return socket;
+    },
+    emit: (event: string, ...args: unknown[]) => {
+      socket.emitted.push([event, ...args]);
+      return socket;
+    },
+    connect: () => {
+      (listeners["connect"] ?? []).forEach((fn) => fn());
+      return socket;
+    },
+    disconnect: () => socket,
+  };
+  const trigger = (event: string, ...args: unknown[]) => {
+    (listeners[event] ?? []).forEach((fn) => fn(...args));
+  };
+  const reset = () => {
+    socket.emitted.length = 0;
+    Object.keys(listeners).forEach((key) => delete listeners[key]);
+  };
+  return { socket, trigger, reset };
+});
+
+vi.mock("../src/sockets/socket", () => ({
+  getSocket: () => socketMock.socket,
+  connectSocket: vi.fn(() => socketMock.socket.connect()),
+  disconnectSocket: vi.fn(),
+}));
+
+import { connectSocket, disconnectSocket } from "../src/sockets/socket";
+
+const renderGameSocket = (gameId: number | string, queryClient: QueryClient) => {
+  const wrapper = ({ children }: { children?: ReactNode }) => (
+    <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+  );
+  return renderHook(() => useGameSocket(gameId), { wrapper });
+};
+
+describe("useGameSocket", () => {
+  beforeEach(() => {
+    socketMock.reset();
+    vi.clearAllMocks();
+    useGameStore.getState().reset();
+  });
+
+  it("se conecta, hace join y queda conectado al montar", () => {
+    // Arrange
+    const queryClient = new QueryClient();
+
+    // Act
+    const { result } = renderGameSocket(4, queryClient);
+
+    // Assert
+    expect(connectSocket).toHaveBeenCalledTimes(1);
+    expect(socketMock.socket.emitted).toContainEqual(["join", 4]);
+    expect(result.current.isConnected).toBe(true);
+  });
+
+  it("al reconectar (nuevo 'connect') re-hace join", () => {
+    // Arrange
+    const queryClient = new QueryClient();
+    renderGameSocket(4, queryClient);
+
+    // Act
+    socketMock.trigger("connect");
+
+    // Assert
+    const joins = socketMock.socket.emitted.filter(([event]) => event === "join");
+    expect(joins).toHaveLength(2);
+  });
+
+  it("cards-dealt invalida /state y /hand para rehidratar", () => {
+    // Arrange
+    const queryClient = new QueryClient();
+    const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
+    renderGameSocket(4, queryClient);
+
+    // Act
+    socketMock.trigger("cards-dealt", { message: "Cards dealt successfully" });
+
+    // Assert
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["game-state", 4] });
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["hand", 4] });
+  });
+
+  it("card-played actualiza el store a traves de game-events", async () => {
+    // Arrange
+    const queryClient = new QueryClient();
+    useGameStore.getState().setMyIdentity(1, "alice");
+    useGameStore.getState().setPlayers({
+      alice: { cardCount: 3, unoCalled: false },
+    });
+    useGameStore.getState().setMyHand([{ color: "red", value: "3" }]);
+    useGameStore.getState().setTopCard({ color: "red", value: "7" });
+    renderGameSocket(4, queryClient);
+
+    const payload: CardPlayedPayload = {
+      user_id: 1,
+      user: "alice",
+      card: { color: "red", value: "3" },
+      message: "Card played successfully",
+      current_player: "bob",
+      direction: 1,
+      deck_remaining: 39,
+      cards: 0,
+    };
+
+    // Act
+    socketMock.trigger("card-played", payload);
+
+    // Assert
+    await waitFor(() => {
+      const s = useGameStore.getState();
+      expect(s.topCard).toEqual({ color: "red", value: "3" });
+      expect(s.currentPlayer).toBe("bob");
+      expect(s.myHand).toEqual([]);
+    });
+  });
+
+  it("al desmontar desconecta el socket", () => {
+    // Arrange
+    const queryClient = new QueryClient();
+    const { unmount } = renderGameSocket(4, queryClient);
+
+    // Act
+    unmount();
+
+    // Assert
+    expect(disconnectSocket).toHaveBeenCalledTimes(1);
+  });
+});

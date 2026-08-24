@@ -1,5 +1,15 @@
 import { create } from "zustand";
-import type { Card, GameStatus, TurnEntry } from "../types";
+import type {
+  Card,
+  CardDrawnPayload,
+  CardPlayedPayload,
+  GameState as GameStateResponse,
+  GameStatus,
+  PlayerJoinedPayload,
+  TurnEntry,
+  UnoSaidPayload,
+  UnoChallengedPayload,
+} from "../types";
 
 export interface PlayerSeat {
   cardCount: number;
@@ -7,15 +17,15 @@ export interface PlayerSeat {
 }
 
 /**
- * Estado de la partida en el cliente. Es un ESQUELETO tipado: la logica que
- * lo hidrata (desde GET /state + /hand) y lo actualiza con eventos de socket
- * se implementa en `feature/fe-socket-integration` y `feature/fe-game-table-ui`.
+ * Estado de la partida en el cliente.
  *
  * Reglas de diseno (PLAN-FRONTEND §6):
  *  - `myHand` es la unica mano con cartas reales; las ajenas solo `cardCount`.
  *  - `players` esta indexado por username (así lo expone GET /state).
- *  - `usernameById` se construye desde GET /players y eventos `player-joined`
- *    (el backend ajusta /players para incluir user_id).
+ *  - `usernameById` se construye desde GET /players y eventos `player-joined`.
+ *  - Se hidrata con GET (/state + /hand) y luego se actualiza SOLO con eventos
+ *    de socket (los reducers applyX delatan ese pipeline). Nunca mezclar
+ *    lecturas parciales.
  *  - Selectors puntuales en los componentes (nunca suscribirse al store completo).
  */
 interface GameStoreState {
@@ -34,6 +44,7 @@ interface GameStoreState {
   winner: string | null;
   scores: Record<string, number> | null;
 
+  // Setters base
   setGameId: (gameId: number) => void;
   setStatus: (status: GameStatus) => void;
   setCurrentPlayer: (currentPlayer: string | null) => void;
@@ -48,6 +59,14 @@ interface GameStoreState {
   setWinner: (winner: string | null) => void;
   setScores: (scores: Record<string, number> | null) => void;
   reset: () => void;
+
+  // Reducers de hidratacion y eventos de socket
+  hydrateFromState: (state: GameStateResponse) => void;
+  applyPlayerJoined: (payload: PlayerJoinedPayload) => void;
+  applyCardPlayed: (payload: CardPlayedPayload) => void;
+  applyCardDrawn: (payload: CardDrawnPayload) => void;
+  applyUnoSaid: (payload: UnoSaidPayload) => void;
+  applyUnoChallenged: (payload: UnoChallengedPayload) => void;
 }
 
 const initialState = {
@@ -67,6 +86,12 @@ const initialState = {
   scores: null as Record<string, number> | null,
 };
 
+/** Quita la PRIMERA copia de una carta (color+value) de la mano. */
+const removeFirst = (hand: Card[], card: Card): Card[] => {
+  const index = hand.findIndex((c) => c.color === card.color && c.value === card.value);
+  return index === -1 ? hand : hand.filter((_, i) => i !== index);
+};
+
 export const useGameStore = create<GameStoreState>()((set) => ({
   ...initialState,
 
@@ -84,4 +109,124 @@ export const useGameStore = create<GameStoreState>()((set) => ({
   setWinner: (winner) => set({ winner }),
   setScores: (scores) => set({ scores }),
   reset: () => set(initialState),
+
+  hydrateFromState: (state) =>
+    set({
+      gameId: state.game_id,
+      status: state.state,
+      currentPlayer: state.current_player,
+      direction: state.direction,
+      topCard: state.top_card,
+      deckRemaining: state.deck_remaining,
+      players: Object.fromEntries(
+        Object.entries(state.players).map(([name, info]) => [
+          name,
+          { cardCount: info.cards, unoCalled: info.uno_called },
+        ])
+      ),
+      turnHistory: state.turn_history,
+      winner: state.winner,
+      scores: state.scores,
+    }),
+
+  applyPlayerJoined: ({ user_id, user }) =>
+    set((state) => ({
+      usernameById: { ...state.usernameById, [user_id]: user },
+      players: {
+        ...state.players,
+        [user]: state.players[user] ?? { cardCount: 0, unoCalled: false },
+      },
+    })),
+
+  applyCardPlayed: (payload) =>
+    set((state) => {
+      const isMine = state.myUserId === payload.user_id;
+      const nextPlayers = {
+        ...state.players,
+        [payload.user]: {
+          ...(state.players[payload.user] ?? { unoCalled: false }),
+          cardCount: payload.cards,
+        },
+      };
+      const entry: TurnEntry = {
+        type: "play",
+        userId: payload.user_id,
+        card: payload.card,
+        at: new Date().toISOString(),
+      };
+
+      if (payload.game_over) {
+        const winnerName =
+          payload.winner != null
+            ? (state.usernameById[payload.winner] ?? `player-${payload.winner}`)
+            : null;
+        return {
+          status: "finished" as GameStatus,
+          topCard: payload.card,
+          currentPlayer: payload.current_player,
+          direction: payload.direction,
+          deckRemaining: payload.deck_remaining,
+          players: nextPlayers,
+          turnHistory: [...state.turnHistory, entry],
+          winner: winnerName,
+          scores:
+            winnerName && payload.score != null
+              ? { [winnerName]: payload.score }
+              : state.scores,
+          myHand: isMine
+            ? removeFirst(state.myHand, payload.card)
+            : state.myHand,
+        };
+      }
+
+      return {
+        topCard: payload.card,
+        currentPlayer: payload.current_player,
+        direction: payload.direction,
+        deckRemaining: payload.deck_remaining,
+        players: nextPlayers,
+        turnHistory: [...state.turnHistory, entry],
+        myHand: isMine ? removeFirst(state.myHand, payload.card) : state.myHand,
+      };
+    }),
+
+  applyCardDrawn: (payload) =>
+    set((state) => {
+      const isMine = state.myUserId === payload.user_id;
+      return {
+        deckRemaining: payload.deck_remaining,
+        players: {
+          ...state.players,
+          [payload.user]: {
+            ...(state.players[payload.user] ?? { unoCalled: false }),
+            cardCount: payload.cards,
+          },
+        },
+        myHand: isMine ? [...state.myHand, payload.card] : state.myHand,
+      };
+    }),
+
+  applyUnoSaid: ({ user }) =>
+    set((state) => ({
+      players: {
+        ...state.players,
+        [user]: { ...(state.players[user] ?? { cardCount: 0 }), unoCalled: true },
+      },
+    })),
+
+  applyUnoChallenged: (payload) =>
+    set((state) => {
+      const challengedUser =
+        state.usernameById[payload.challenged] ?? `player-${payload.challenged}`;
+      return {
+        deckRemaining: payload.deck_remaining,
+        players: {
+          ...state.players,
+          [challengedUser]: {
+            ...(state.players[challengedUser] ?? { unoCalled: false }),
+            cardCount: payload.cards,
+          },
+        },
+      };
+    }),
 }));
