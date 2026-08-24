@@ -221,14 +221,26 @@ export interface PlayerJoinedPayload {
   user: string;
 }
 
-export interface CardsDealtPayload {
+/**
+ * Estado publico resultante de una accion de juego, enriquecido por el
+ * backend (`withTurnInfo` en game.socket.js, branch fe-socket-state-payloads).
+ * Permite sincronizar turno/direccion/mazo en vivo sin polling a /state.
+ */
+export interface TurnInfoPayload {
+  current_player: string | null;
+  direction: 1 | -1;
+  deck_remaining: number;
+  cards: number;
+}
+
+export interface CardsDealtPayload extends TurnInfoPayload {
   message: string;
   players_dealt: number;
   cards_per_player: number;
   user: string;
 }
 
-export interface CardPlayedPayload {
+export interface CardPlayedPayload extends TurnInfoPayload {
   user_id: number;
   user: string;
   card: Card;
@@ -238,7 +250,7 @@ export interface CardPlayedPayload {
   score?: number;
 }
 
-export interface CardDrawnPayload {
+export interface CardDrawnPayload extends TurnInfoPayload {
   user_id: number;
   user: string;
   message: string;
@@ -251,7 +263,7 @@ export interface UnoSaidPayload {
   message: string;
 }
 
-export interface UnoChallengedPayload {
+export interface UnoChallengedPayload extends TurnInfoPayload {
   user_id: number;
   user: string;
   message: string;
