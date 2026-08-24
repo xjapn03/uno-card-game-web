@@ -188,6 +188,29 @@ describe("game.store · reducers de eventos de socket", () => {
       expect(s.players.alice.cardCount).toBe(4);
     });
 
+    it("avanza el turno y registra el historial al robar", () => {
+      // Arrange
+      seedStore();
+
+      // Act
+      useGameStore.getState().applyCardDrawn({
+        user_id: 1,
+        user: "alice",
+        message: "Card drawn successfully",
+        card: { color: "green", value: "2" },
+        current_player: "bob",
+        direction: -1,
+        deck_remaining: 38,
+        cards: 4,
+      });
+
+      // Assert
+      const s = useGameStore.getState();
+      expect(s.currentPlayer).toBe("bob");
+      expect(s.direction).toBe(-1);
+      expect(s.turnHistory.at(-1)).toMatchObject({ type: "draw", userId: 1 });
+    });
+
     it("no revela la carta robada por un rival (solo el conteo)", () => {
       // Arrange
       seedStore();

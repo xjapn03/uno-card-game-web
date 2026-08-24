@@ -112,7 +112,19 @@ npm run dev
 | `npm run typecheck` | Typecheck de TS |
 | `npm test` | Suites Vitest (unit/integracion) |
 | `npm run test:coverage` | Tests + reporte de cobertura (lcov) |
-| `npm run e2e` | Suite Playwright (requiere backend + navegadores) |
+| `npm run e2e` | Suite Playwright contra el backend real (requiere PostgreSQL en :5432) |
+
+### E2E (Playwright)
+
+```bash
+# El config levanta (o reutiliza) el backend UNO-capstone y el frontend.
+npx playwright test
+```
+
+Flujo cubierto (`e2e/full-game.spec.ts`): 3 jugadores se registran, crean una
+partida, se unen, se marcan listos, inician, reparten y juegan por socket en
+ambos sentidos. Se usan 3 jugadores a proposito: con 2, un Skip/Reverse/Draw
+Two devuelve el turno al mismo jugador y el test no puede asumir que avanza.
 
 ---
 
@@ -130,8 +142,8 @@ Estado de ramas (ver `PLAN-FRONTEND-UNO-CAPSTONE.md` §13):
 - ✅ `fe-game-table-ui` — mesa completa (mano, mazo, descarte, turno, UNO, modales) (merged)
 - ✅ `fe-gsap-animations` — timelines GSAP (reparto, jugar, robar, UNO, victoria) (merged)
 - ✅ `fe-responsive-mobile` — abanico responsive, safe-areas, seleccion por toque (merged)
-- 🚧 `fe-error-handling-and-toasts` — toasts REST + socket `error` + reconexion
-- ⏳ `fe-e2e-playwright`
+- ✅ `fe-error-handling-and-toasts` — toasts REST + socket `error` + reconexion (merged)
+- ✅ `fe-e2e-playwright` — flujo E2E completo contra el backend real
 
 Commits en Conventional Commits, tests primero donde aplique (AAA).
 

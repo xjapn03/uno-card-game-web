@@ -33,10 +33,14 @@ export const useGameSocket = (gameId: number | string) => {
     const onConnect = () => {
       setIsConnected(true);
       socket.emit("join", gameId);
+    };
+    const onDisconnect = () => setIsConnected(false);
+    const onReconnect = () => {
+      // Reconexion: se pudieron perder eventos -> resincroniza /state + /hand.
+      socket.emit("join", gameId);
       queryClient.invalidateQueries({ queryKey: ["game-state", gameId] });
       queryClient.invalidateQueries({ queryKey: ["hand", gameId] });
     };
-    const onDisconnect = () => setIsConnected(false);
     const onCardsDealt = () => {
       queryClient.invalidateQueries({ queryKey: ["game-state", gameId] });
       queryClient.invalidateQueries({ queryKey: ["hand", gameId] });
@@ -52,6 +56,8 @@ export const useGameSocket = (gameId: number | string) => {
 
     socket.on("connect", onConnect);
     socket.on("disconnect", onDisconnect);
+    // "reconnect" es un evento reservado no tipado en socket.io-client v4.
+    socket.on("reconnect" as never, onReconnect);
     socket.on("connect_error", onConnectError);
     socket.on("player-joined", gameEvents.applyPlayerJoined);
     socket.on("cards-dealt", onCardsDealt);
@@ -66,6 +72,7 @@ export const useGameSocket = (gameId: number | string) => {
     return () => {
       socket.off("connect", onConnect);
       socket.off("disconnect", onDisconnect);
+      socket.off("reconnect" as never, onReconnect);
       socket.off("connect_error", onConnectError);
       socket.off("player-joined", gameEvents.applyPlayerJoined);
       socket.off("cards-dealt", onCardsDealt);

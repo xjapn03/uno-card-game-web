@@ -224,6 +224,8 @@ export const useGameStore = create<GameStoreState>()((set) => ({
       const isMine = state.myUserId === payload.user_id;
       return {
         deckRemaining: payload.deck_remaining,
+        currentPlayer: payload.current_player,
+        direction: payload.direction,
         players: {
           ...state.players,
           [payload.user]: {
@@ -232,6 +234,10 @@ export const useGameStore = create<GameStoreState>()((set) => ({
           },
         },
         myHand: isMine ? [...state.myHand, payload.card] : state.myHand,
+        turnHistory: [
+          ...state.turnHistory,
+          { type: "draw", userId: payload.user_id, card: payload.card, at: new Date().toISOString() },
+        ],
         lastEvent: { name: "card-drawn", payload },
       };
     }),
