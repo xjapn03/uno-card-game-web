@@ -455,4 +455,199 @@ describe("game.store · reducers de eventos de socket", () => {
       expect(s.deckRemaining).toBe(36);
     });
   });
+
+  describe("unoCalled se resetea cuando la mano cambia (fix badge UNO pegado)", () => {
+    it("applyCardPlayed apaga el badge del jugador que jugo", () => {
+      // Arrange: bob dijo UNO y juega -> su mano cambia, el badge se apaga
+      seedStore();
+      useGameStore.getState().setPlayers({
+        alice: { cardCount: 3, unoCalled: false },
+        bob: { cardCount: 1, unoCalled: true },
+      });
+
+      // Act
+      useGameStore.getState().applyCardPlayed({
+        user_id: 2,
+        user: "bob",
+        card: { color: "red", value: "7" },
+        message: "ok",
+        current_player: "alice",
+        direction: 1,
+        deck_remaining: 39,
+        cards: 0,
+      });
+
+      // Assert
+      expect(useGameStore.getState().players.bob.unoCalled).toBe(false);
+    });
+
+    it("applyCardPlayed con penalidad apaga el badge del que roba (+2/+4)", () => {
+      // Arrange: bob dijo UNO (1 carta) y recibe un +2 -> mano crece, badge off
+      seedStore();
+      useGameStore.getState().setUsernameById({ 1: "alice", 2: "bob" });
+      useGameStore.getState().setPlayers({
+        alice: { cardCount: 2, unoCalled: false },
+        bob: { cardCount: 1, unoCalled: true },
+      });
+
+      // Act
+      useGameStore.getState().applyCardPlayed({
+        user_id: 1,
+        user: "alice",
+        card: { color: "red", value: "draw2" },
+        message: "ok",
+        current_player: "alice",
+        direction: 1,
+        deck_remaining: 37,
+        cards: 1,
+        active_color: "red",
+        penalty: { user_id: 2, card_count: 3 },
+      });
+
+      // Assert
+      expect(useGameStore.getState().players.bob.cardCount).toBe(3);
+      expect(useGameStore.getState().players.bob.unoCalled).toBe(false);
+    });
+
+    it("applyCardDrawn apaga el badge de quien roba", () => {
+      // Arrange: bob dijo UNO y roba -> mano crece, badge off
+      seedStore();
+      useGameStore.getState().setPlayers({
+        alice: { cardCount: 3, unoCalled: false },
+        bob: { cardCount: 1, unoCalled: true },
+      });
+
+      // Act
+      useGameStore.getState().applyCardDrawn({
+        user_id: 2,
+        user: "bob",
+        message: "ok",
+        card: { color: "green", value: "5" },
+        current_player: "alice",
+        direction: 1,
+        deck_remaining: 38,
+        cards: 2,
+      });
+
+      // Assert
+      expect(useGameStore.getState().players.bob.unoCalled).toBe(false);
+    });
+
+    it("applyUnoChallenged apaga el badge del desafiado", () => {
+      // Arrange
+      seedStore();
+      useGameStore.getState().setUsernameById({ 1: "alice", 2: "bob" });
+      useGameStore.getState().setPlayers({
+        alice: { cardCount: 4, unoCalled: false },
+        bob: { cardCount: 1, unoCalled: true },
+      });
+
+      // Act
+      useGameStore.getState().applyUnoChallenged({
+        user_id: 1,
+        user: "alice",
+        message: "Challenge successful",
+        challenged: 2,
+        penalty_cards: 2,
+        current_player: "bob",
+        direction: 1,
+        deck_remaining: 36,
+        cards: 3,
+      });
+
+      // Assert
+      expect(useGameStore.getState().players.bob.unoCalled).toBe(false);
+    });
+
+    it("applyHandUpdated apaga mi badge si recibi cartas por penalidad", () => {
+      // Arrange: alice (yo) dijo UNO y recibe una penalidad -> 3 cartas, badge off
+      seedStore();
+      useGameStore.getState().setPlayers({
+        alice: { cardCount: 1, unoCalled: true },
+        bob: { cardCount: 5, unoCalled: false },
+      });
+
+      // Act
+      useGameStore.getState().applyHandUpdated({
+        game_id: 4,
+        hand: [
+          { color: "blue", value: "5" },
+          { color: "yellow", value: "skip" },
+          { color: "green", value: "2" },
+        ],
+      });
+
+      // Assert
+      expect(useGameStore.getState().myHand).toHaveLength(3);
+      expect(useGameStore.getState().players.alice.unoCalled).toBe(false);
+    });
+  });
+
+  describe("applyPlayerLeft (abandono)", () => {
+    it("quita al jugador que abandono de la mesa", () => {
+      // Arrange
+      seedStore();
+
+      // Act
+      useGameStore.getState().applyPlayerLeft({
+        user_id: 2,
+        user: "bob",
+        message: "User left the game successfully",
+        current_player: "alice",
+        direction: 1,
+        deck_remaining: 36,
+        cards: 5,
+      });
+
+      // Assert
+      const s = useGameStore.getState();
+      expect(s.players.bob).toBeUndefined();
+      expect(s.usernameById[2]).toBeUndefined();
+      expect(s.currentPlayer).toBe("alice");
+    });
+
+    it("con game_over marca al ultimo que quedo como ganador", () => {
+      // Arrange
+      seedStore();
+
+      // Act: bob (2) abandona; alice (1) queda sola y gana
+      useGameStore.getState().applyPlayerLeft({
+        user_id: 2,
+        user: "bob",
+        message: "User left the game successfully",
+        game_over: true,
+        winner: 1,
+        score: 5,
+        current_player: "alice",
+        direction: 1,
+        deck_remaining: 36,
+        cards: 3,
+      });
+
+      // Assert
+      const s = useGameStore.getState();
+      expect(s.status).toBe("finished");
+      expect(s.winner).toBe("alice");
+      expect(s.scores).toEqual({ alice: 5 });
+    });
+
+    it("registra el evento player-left (disparador de animaciones)", () => {
+      // Arrange
+      seedStore();
+
+      // Act
+      useGameStore.getState().applyPlayerLeft({
+        user_id: 2,
+        user: "bob",
+        message: "User left the game successfully",
+        current_player: "alice",
+        direction: 1,
+        deck_remaining: 36,
+        cards: 5,
+      });
+
+      // Assert
+      expect(useGameStore.getState().lastEvent).toMatchObject({ name: "player-left" });
+    });
+  });
 });

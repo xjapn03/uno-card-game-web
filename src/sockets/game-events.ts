@@ -5,6 +5,7 @@ import type {
   CardPlayedPayload,
   HandUpdatedPayload,
   PlayerJoinedPayload,
+  PlayerLeftPayload,
   SocketErrorPayload,
   UnoSaidPayload,
   UnoChallengedPayload,
@@ -37,10 +38,39 @@ export const applyCardDrawn = (payload: CardDrawnPayload) => {
 
 export const applyUnoSaid = (payload: UnoSaidPayload) => {
   useGameStore.getState().applyUnoSaid(payload);
+  const isMe = payload.user === useGameStore.getState().myUsername;
+  useToastStore.getState().addInfo(isMe ? "Dijiste UNO!" : `${payload.user} dijo UNO!`);
 };
 
 export const applyUnoChallenged = (payload: UnoChallengedPayload) => {
   useGameStore.getState().applyUnoChallenged(payload);
+  const { myUserId, myUsername, usernameById } = useGameStore.getState();
+  const challengedName = usernameById[payload.challenged] ?? `player-${payload.challenged}`;
+  const isMe = payload.user === myUsername;
+  const isChallengedMe = payload.challenged === myUserId;
+  if (isChallengedMe) {
+    useToastStore
+      .getState()
+      .addError(`Te desafiaron por no decir UNO. Robaste ${payload.penalty_cards} cartas.`);
+  } else if (isMe) {
+    useToastStore.getState().addSuccess(`Desafiaste a ${challengedName}: no dijo UNO.`);
+  } else {
+    useToastStore
+      .getState()
+      .addInfo(`${payload.user} desafio a ${challengedName} por no decir UNO.`);
+  }
+};
+
+export const applyPlayerLeft = (payload: PlayerLeftPayload) => {
+  useGameStore.getState().applyPlayerLeft(payload);
+  // El que se fue ya navego al menu; no recibe el aviso.
+  if (payload.user_id === useGameStore.getState().myUserId) return;
+  if (payload.game_over && payload.winner != null) {
+    const winnerName = useGameStore.getState().winner ?? `player-${payload.winner}`;
+    useToastStore.getState().addSuccess(`${winnerName} gano la partida (el resto abandono).`);
+    return;
+  }
+  useToastStore.getState().addInfo(`${payload.user} abandono la partida.`);
 };
 
 export const applyHandUpdated = (payload: HandUpdatedPayload) => {

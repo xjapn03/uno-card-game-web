@@ -9,6 +9,7 @@ import type {
   GameStatus,
   HandUpdatedPayload,
   PlayerJoinedPayload,
+  PlayerLeftPayload,
   TurnEntry,
   UnoSaidPayload,
   UnoChallengedPayload,
@@ -83,6 +84,7 @@ interface GameStoreState {
   applyCardDrawn: (payload: CardDrawnPayload) => void;
   applyUnoSaid: (payload: UnoSaidPayload) => void;
   applyUnoChallenged: (payload: UnoChallengedPayload) => void;
+  applyPlayerLeft: (payload: PlayerLeftPayload) => void;
   applyHandUpdated: (payload: HandUpdatedPayload) => void;
 }
 
@@ -165,9 +167,12 @@ export const useGameStore = create<GameStoreState>()((set) => ({
       const isMine = state.myUserId === payload.user_id;
       let nextPlayers = {
         ...state.players,
+        // Al jugar, la mano cambia y el backend resetea unoCalled -> el badge
+        // UNO se apaga hasta que el jugador vuelva a tener 1 carta.
         [payload.user]: {
           ...(state.players[payload.user] ?? { unoCalled: false }),
           cardCount: payload.cards,
+          unoCalled: false,
         },
       };
       // Penalidad (draw2/wild4): el jugador afectado robo cartas; el broadcast
@@ -180,6 +185,8 @@ export const useGameStore = create<GameStoreState>()((set) => ({
           [penaltyUser]: {
             ...(nextPlayers[penaltyUser] ?? { unoCalled: false }),
             cardCount: payload.penalty.card_count,
+            // Robo por penalidad -> el badge UNO se apaga (la mano crecio).
+            unoCalled: false,
           },
         };
       }
@@ -243,6 +250,8 @@ export const useGameStore = create<GameStoreState>()((set) => ({
           [payload.user]: {
             ...(state.players[payload.user] ?? { unoCalled: false }),
             cardCount: payload.cards,
+            // Al robar la mano crece -> el badge UNO se apaga (backend lo resetea).
+            unoCalled: false,
           },
         },
         myHand: isMine ? [...state.myHand, payload.card] : state.myHand,
@@ -274,9 +283,51 @@ export const useGameStore = create<GameStoreState>()((set) => ({
           [challengedUser]: {
             ...(state.players[challengedUser] ?? { unoCalled: false }),
             cardCount: payload.cards,
+            // El desafiado roba 2: su mano crece y el badge UNO se apaga.
+            unoCalled: false,
           },
         },
         lastEvent: { name: "uno-challenged", payload },
+      };
+    }),
+
+  applyPlayerLeft: (payload) =>
+    set((state) => {
+      // El que se fue deja de estar en la mesa.
+      const players = { ...state.players };
+      delete players[payload.user];
+      const usernameById = { ...state.usernameById };
+      delete usernameById[payload.user_id];
+
+      // Si quedo <2 jugadores, el ultimo que quedo gano y la partida termino.
+      if (payload.game_over) {
+        const winnerName =
+          payload.winner != null
+            ? (state.usernameById[payload.winner] ?? `player-${payload.winner}`)
+            : null;
+        return {
+          status: "finished" as GameStatus,
+          players,
+          usernameById,
+          currentPlayer: payload.current_player,
+          direction: payload.direction,
+          deckRemaining: payload.deck_remaining,
+          winner: winnerName,
+          scores:
+            winnerName && payload.score != null
+              ? { [winnerName]: payload.score }
+              : state.scores,
+          lastEvent: { name: "player-left", payload },
+        };
+      }
+
+      return {
+        players,
+        usernameById,
+        currentPlayer: payload.current_player,
+        direction: payload.direction,
+        deckRemaining: payload.deck_remaining,
+        lastEvent: { name: "player-left", payload },
       };
     }),
 
@@ -284,7 +335,15 @@ export const useGameStore = create<GameStoreState>()((set) => ({
     set((state) => ({
       myHand: hand,
       players: state.myUsername
-        ? { ...state.players, [state.myUsername]: { ...(state.players[state.myUsername] ?? { unoCalled: false }), cardCount: hand.length } }
+        ? {
+            ...state.players,
+            [state.myUsername]: {
+              ...(state.players[state.myUsername] ?? { unoCalled: false }),
+              cardCount: hand.length,
+              // Penalidad recibida: la mano crecio y el badge UNO se apaga.
+              unoCalled: false,
+            },
+          }
         : state.players,
     })),
 }));

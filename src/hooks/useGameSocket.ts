@@ -11,6 +11,7 @@ export interface GameSocketActions {
   drawCard: () => void;
   sayUno: () => void;
   challengeUno: (challengedUserId: number) => void;
+  leave: () => void;
 }
 
 /**
@@ -65,6 +66,7 @@ export const useGameSocket = (gameId: number | string) => {
     socket.on("card-drawn", gameEvents.applyCardDrawn);
     socket.on("uno-said", gameEvents.applyUnoSaid);
     socket.on("uno-challenged", gameEvents.applyUnoChallenged);
+    socket.on("player-left", gameEvents.applyPlayerLeft);
     socket.on("hand-updated", gameEvents.applyHandUpdated);
     socket.on("error", gameEvents.onSocketError);
 
@@ -81,6 +83,7 @@ export const useGameSocket = (gameId: number | string) => {
       socket.off("card-drawn", gameEvents.applyCardDrawn);
       socket.off("uno-said", gameEvents.applyUnoSaid);
       socket.off("uno-challenged", gameEvents.applyUnoChallenged);
+      socket.off("player-left", gameEvents.applyPlayerLeft);
       socket.off("hand-updated", gameEvents.applyHandUpdated);
       socket.off("error", gameEvents.onSocketError);
       // resetSocket (no solo disconnect) al desmontar la mesa: la proxima
@@ -100,6 +103,7 @@ export const useGameSocket = (gameId: number | string) => {
       sayUno: () => getSocket().emit("say-uno", gameId),
       challengeUno: (challengedUserId) =>
         getSocket().emit("challenge-uno", { gameId, challengedUserId }),
+      leave: () => getSocket().emit("leave", gameId),
     }),
     [gameId]
   );

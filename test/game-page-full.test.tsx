@@ -303,4 +303,19 @@ describe("GamePage (mesa completa)", () => {
     // Assert
     expect(await screen.findByText("lobby")).toBeInTheDocument();
   });
+
+  it("Abandonar emite leave y vuelve al lobby (menu principal)", async () => {
+    // Arrange
+    const user = userEvent.setup();
+    mockHydration({ hand: [{ color: "red", value: "9" }] });
+
+    // Act
+    renderTable();
+    await screen.findByTestId("card-red-9");
+    await user.click(screen.getByRole("button", { name: "Abandonar" }));
+
+    // Assert: emite leave y navega al lobby
+    expect(socketMock.socket.emitted).toContainEqual(["leave", "4"]);
+    expect(await screen.findByText("lobby")).toBeInTheDocument();
+  });
 });

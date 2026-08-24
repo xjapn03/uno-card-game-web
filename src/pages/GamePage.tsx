@@ -137,7 +137,19 @@ export default function GamePage() {
           />
           {isConnected ? "Conectado" : "Reconectando..."}
         </div>
-        <TurnIndicator currentPlayer={currentPlayer} isMyTurn={isMyTurn} direction={direction} />
+        <div className="flex items-center gap-2">
+          <TurnIndicator currentPlayer={currentPlayer} isMyTurn={isMyTurn} direction={direction} />
+          <Button
+            variant="ghost"
+            onClick={() => {
+              actions.leave();
+              navigate("/");
+            }}
+            className="text-uno-red hover:bg-uno-red/10"
+          >
+            Abandonar
+          </Button>
+        </div>
       </header>
 
       <section className="flex flex-wrap items-start justify-center gap-3 px-safe py-2">

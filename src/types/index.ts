@@ -276,6 +276,19 @@ export interface UnoChallengedPayload extends TurnInfoPayload {
   penalty_cards: number;
 }
 
+/**
+ * Evento de abandono de partida. Si quedaron <2 jugadores, el payload trae
+ * game_over + winner (el ultimo que quedo gana) para que la mesa lo refleje.
+ */
+export interface PlayerLeftPayload extends TurnInfoPayload {
+  user_id: number;
+  user: string;
+  message: string;
+  game_over?: boolean;
+  winner?: number;
+  score?: number;
+}
+
 export interface SocketErrorPayload {
   statusCode: number;
   errors: string[];
@@ -296,7 +309,8 @@ export type GameSocketEvent =
   | { name: "card-played"; payload: CardPlayedPayload }
   | { name: "card-drawn"; payload: CardDrawnPayload }
   | { name: "uno-said"; payload: UnoSaidPayload }
-  | { name: "uno-challenged"; payload: UnoChallengedPayload };
+  | { name: "uno-challenged"; payload: UnoChallengedPayload }
+  | { name: "player-left"; payload: PlayerLeftPayload };
 
 export interface ServerToClientEvents {
   joined: (payload: JoinedPayload) => void;
@@ -306,6 +320,7 @@ export interface ServerToClientEvents {
   "card-drawn": (payload: CardDrawnPayload) => void;
   "uno-said": (payload: UnoSaidPayload) => void;
   "uno-challenged": (payload: UnoChallengedPayload) => void;
+  "player-left": (payload: PlayerLeftPayload) => void;
   "hand-updated": (payload: HandUpdatedPayload) => void;
   error: (payload: SocketErrorPayload) => void;
 }
@@ -317,4 +332,5 @@ export interface ClientToServerEvents {
   "draw-card": (gameId: number | string) => void;
   "say-uno": (gameId: number | string) => void;
   "challenge-uno": (payload: ChallengeUnoRequest & { gameId: number | string }) => void;
+  leave: (gameId: number | string) => void;
 }
