@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { getPlayableCards } from "../game/card-play";
 import { useGameSocket } from "../hooks/useGameSocket";
 import { useHydrateGame } from "../hooks/useGameState";
+import { useTableAnimations, animateMyPlay } from "../hooks/useTableAnimations";
 import { useGameStore } from "../store/game.store";
 import type { Card, CardColor } from "../types";
 import { Spinner } from "../components/ui/Spinner";
@@ -20,6 +21,7 @@ import { GameOverModal } from "../components/modals/GameOverModal";
  * oponentes arriba, mazo + descarte al centro, mi mano abajo (safe-area).
  * El boton "UNO!" aparece con 1 carta; el comodin abre el selector de color.
  * La autoridad de cada jugada es el backend (socket): aqui solo feedback.
+ * Animaciones GSAP (feature/fe-gsap-animations) disparadas por eventos.
  */
 export default function GamePage() {
   const { id } = useParams<{ id: string }>();
@@ -27,6 +29,15 @@ export default function GamePage() {
   const navigate = useNavigate();
   const { isConnected, actions } = useGameSocket(gameId);
   useHydrateGame(gameId);
+
+  const handRef = useRef<HTMLDivElement>(null);
+  const deckRef = useRef<HTMLDivElement>(null);
+  const discardRef = useRef<HTMLDivElement>(null);
+  const overlayRef = useRef<HTMLDivElement>(null);
+  const seatRefs = useRef<Record<string, HTMLElement | null>>({});
+  const counterRefs = useRef<Record<string, HTMLElement | null>>({});
+  const badgeRefs = useRef<Record<string, HTMLElement | null>>({});
+  useTableAnimations({ handRef, deckRef, discardRef, overlayRef, seatRefs, counterRefs, badgeRefs });
 
   const status = useGameStore((state) => state.status);
   const currentPlayer = useGameStore((state) => state.currentPlayer);
@@ -61,13 +72,27 @@ export default function GamePage() {
       setPendingWild(card);
       return;
     }
+    animateMyPlayToDiscard(card);
     actions.playCard(card);
   };
 
   const handleWildConfirm = (color: CardColor) => {
     setActiveColor(color);
-    if (pendingWild) actions.playCard(pendingWild);
+    if (pendingWild) {
+      animateMyPlayToDiscard(pendingWild);
+      actions.playCard(pendingWild);
+    }
     setPendingWild(null);
+  };
+
+  /** Feedback optimista: clona la carta tocada y la vuela hacia el descarte. */
+  const animateMyPlayToDiscard = (card: Card) => {
+    const cardEl = handRef.current?.querySelector(
+      `[data-testid="card-${card.color}-${card.value}"]`
+    );
+    if (cardEl instanceof HTMLElement && discardRef.current && overlayRef.current) {
+      animateMyPlay(overlayRef.current, cardEl, discardRef.current);
+    }
   };
 
   return (
@@ -93,12 +118,24 @@ export default function GamePage() {
           <p className="text-sm text-slate-500">Esperando jugadores...</p>
         )}
         {opponents.map((name) => (
-          <div key={name} className="flex flex-col items-center gap-1">
+          <div
+            key={name}
+            ref={(el) => {
+              seatRefs.current[name] = el;
+            }}
+            className="flex flex-col items-center gap-1"
+          >
             <PlayerSeat
               username={name}
               cardCount={players[name].cardCount}
               unoCalled={players[name].unoCalled}
               isTurn={currentPlayer === name}
+              counterRef={(el) => {
+                counterRefs.current[name] = el;
+              }}
+              badgeRef={(el) => {
+                badgeRefs.current[name] = el;
+              }}
             />
             {players[name].cardCount === 1 &&
               !players[name].unoCalled &&
@@ -116,8 +153,12 @@ export default function GamePage() {
       </section>
 
       <section className="flex flex-1 items-center justify-center gap-10 py-4">
-        <Deck count={deckRemaining} disabled={!canDraw} onDraw={() => actions.drawCard()} />
-        <DiscardPile topCard={topCard} activeColor={activeColor} />
+        <div ref={deckRef}>
+          <Deck count={deckRemaining} disabled={!canDraw} onDraw={() => actions.drawCard()} />
+        </div>
+        <div ref={discardRef}>
+          <DiscardPile topCard={topCard} activeColor={activeColor} />
+        </div>
       </section>
 
       <section className="flex flex-col gap-1 border-t border-slate-800 bg-slate-900/80 pb-safe pt-2">
@@ -125,8 +166,13 @@ export default function GamePage() {
           <span>{myUsername ?? "..."}</span>
           {canDraw && <span className="text-uno-yellow">Roba del mazo</span>}
         </div>
-        <PlayerHand hand={myHand} topCard={topCard} isMyTurn={isMyTurn} onPlayCard={handlePlay} />
+        <div ref={handRef}>
+          <PlayerHand hand={myHand} topCard={topCard} isMyTurn={isMyTurn} onPlayCard={handlePlay} />
+        </div>
       </section>
+
+      {/* Overlay fijo para las cartas voladoras (clonadas), sin capturar eventos. */}
+      <div ref={overlayRef} className="pointer-events-none fixed inset-0 z-40" aria-hidden="true" />
 
       {pendingWild && (
         <WildColorPicker
