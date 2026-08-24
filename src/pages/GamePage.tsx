@@ -1,68 +1,146 @@
-import { useParams } from "react-router-dom";
+import { useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import { getPlayableCards } from "../game/card-play";
 import { useGameSocket } from "../hooks/useGameSocket";
 import { useHydrateGame } from "../hooks/useGameState";
 import { useGameStore } from "../store/game.store";
+import type { Card, CardColor } from "../types";
 import { Spinner } from "../components/ui/Spinner";
+import { Button } from "../components/ui/Button";
+import { PlayerHand } from "../components/cards/PlayerHand";
+import { Deck } from "../components/cards/Deck";
+import { DiscardPile } from "../components/cards/DiscardPile";
+import { PlayerSeat } from "../components/table/PlayerSeat";
+import { TurnIndicator } from "../components/table/TurnIndicator";
+import { WildColorPicker } from "../components/modals/WildColorPicker";
+import { GameOverModal } from "../components/modals/GameOverModal";
 
 /**
- * Mesa de juego MINIMA (feature fe-socket-integration): conecta el socket,
- * hidrata /state + /hand y muestra datos basicos del store para validar el
- * pipeline end-to-end. La mesa completa (mano, mazo, descarte, animaciones)
- * se construye en feature/fe-game-table-ui y fe-gsap-animations.
+ * Mesa de juego completa (mobile-first, PLAN-FRONTEND §7.1):
+ * oponentes arriba, mazo + descarte al centro, mi mano abajo (safe-area).
+ * El boton "UNO!" aparece con 1 carta; el comodin abre el selector de color.
+ * La autoridad de cada jugada es el backend (socket): aqui solo feedback.
  */
 export default function GamePage() {
   const { id } = useParams<{ id: string }>();
   const gameId = id!;
-
-  const { isConnected } = useGameSocket(gameId);
+  const navigate = useNavigate();
+  const { isConnected, actions } = useGameSocket(gameId);
   useHydrateGame(gameId);
 
   const status = useGameStore((state) => state.status);
   const currentPlayer = useGameStore((state) => state.currentPlayer);
+  const direction = useGameStore((state) => state.direction);
   const topCard = useGameStore((state) => state.topCard);
   const deckRemaining = useGameStore((state) => state.deckRemaining);
-  const myHandSize = useGameStore((state) => state.myHand.length);
   const players = useGameStore((state) => state.players);
+  const myHand = useGameStore((state) => state.myHand);
+  const myUsername = useGameStore((state) => state.myUsername);
+  const usernameById = useGameStore((state) => state.usernameById);
+  const activeColor = useGameStore((state) => state.activeColor);
+  const winner = useGameStore((state) => state.winner);
+  const scores = useGameStore((state) => state.scores);
+  const setActiveColor = useGameStore((state) => state.setActiveColor);
+
+  const [pendingWild, setPendingWild] = useState<Card | null>(null);
 
   if (!status) {
     return <Spinner label="Preparando la mesa..." />;
   }
 
+  const isMyTurn = myUsername !== null && currentPlayer === myUsername;
+  const playableCards = getPlayableCards(myHand, topCard);
+  const canDraw = isMyTurn && playableCards.length === 0;
+  const opponents = Object.keys(players).filter((name) => name !== myUsername);
+  const userIdByUsername = Object.fromEntries(
+    Object.entries(usernameById).map(([userId, user]) => [user, Number(userId)])
+  );
+
+  const handlePlay = (card: Card) => {
+    if (card.color === "wild") {
+      setPendingWild(card);
+      return;
+    }
+    actions.playCard(card);
+  };
+
+  const handleWildConfirm = (color: CardColor) => {
+    setActiveColor(color);
+    if (pendingWild) actions.playCard(pendingWild);
+    setPendingWild(null);
+  };
+
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center gap-4 bg-slate-950 px-4 py-6">
-      <div className="fixed right-3 top-3 flex items-center gap-2 rounded-full bg-slate-900 px-3 py-1 text-xs text-slate-300 ring-1 ring-slate-700">
-        <span
-          aria-hidden="true"
-          className={`size-2 rounded-full ${isConnected ? "bg-uno-green" : "bg-uno-yellow"}`}
-        />
-        {isConnected ? "Conectado" : "Reconectando..."}
-      </div>
+    <main className="flex min-h-dvh flex-col bg-slate-950">
+      <header className="flex flex-wrap items-center justify-between gap-2 px-4 pb-2 pt-3">
+        <div className="flex items-center gap-2 text-xs text-slate-400">
+          <span
+            aria-hidden="true"
+            className={`size-2 rounded-full ${isConnected ? "bg-uno-green" : "bg-uno-yellow"}`}
+          />
+          {isConnected ? "Conectado" : "Reconectando..."}
+        </div>
+        <TurnIndicator currentPlayer={currentPlayer} isMyTurn={isMyTurn} direction={direction} />
+        {myHand.length === 1 && status === "active" && (
+          <Button variant="danger" onClick={() => actions.sayUno()} className="animate-pulse">
+            UNO!
+          </Button>
+        )}
+      </header>
 
-      <h1 className="text-2xl font-black text-white">Mesa de juego</h1>
-      <p className="text-sm text-slate-300">
-        Estado: <span data-testid="game-status">{status}</span> · Turno de{" "}
-        <span className="font-semibold">{currentPlayer ?? "-"}</span> · Mazo:{" "}
-        <span data-testid="deck-remaining">{deckRemaining}</span>
-      </p>
-      <p className="text-sm text-slate-400">
-        Carta superior: <span data-testid="top-card">{topCard ? `${topCard.color} ${topCard.value}` : "-"}</span>{" "}
-        · Tu mano: <span data-testid="my-hand-size">{myHandSize}</span> cartas
-      </p>
-
-      <section className="w-full max-w-sm rounded-2xl bg-slate-900 p-4 ring-1 ring-slate-700">
-        <h2 className="mb-3 font-semibold text-slate-200">Jugadores</h2>
-        <ul className="flex flex-col gap-2">
-          {Object.entries(players).map(([name, seat]) => (
-            <li key={name} className="flex justify-between text-sm text-slate-300">
-              <span>
-                {name}
-                {seat.unoCalled && <span className="ml-2 text-xs text-uno-yellow">UNO</span>}
-              </span>
-              <span data-testid={`card-count-${name}`}>{seat.cardCount} cartas</span>
-            </li>
-          ))}
-        </ul>
+      <section className="flex flex-wrap items-start justify-center gap-3 px-4 py-2">
+        {opponents.length === 0 && (
+          <p className="text-sm text-slate-500">Esperando jugadores...</p>
+        )}
+        {opponents.map((name) => (
+          <div key={name} className="flex flex-col items-center gap-1">
+            <PlayerSeat
+              username={name}
+              cardCount={players[name].cardCount}
+              unoCalled={players[name].unoCalled}
+              isTurn={currentPlayer === name}
+            />
+            {players[name].cardCount === 1 &&
+              !players[name].unoCalled &&
+              userIdByUsername[name] !== undefined && (
+                <button
+                  type="button"
+                  onClick={() => actions.challengeUno(userIdByUsername[name]!)}
+                  className="rounded-full bg-uno-red/20 px-2 py-0.5 text-xs font-semibold text-uno-red transition-colors hover:bg-uno-red/30"
+                >
+                  Desafiar
+                </button>
+              )}
+          </div>
+        ))}
       </section>
+
+      <section className="flex flex-1 items-center justify-center gap-10 py-4">
+        <Deck count={deckRemaining} disabled={!canDraw} onDraw={() => actions.drawCard()} />
+        <DiscardPile topCard={topCard} activeColor={activeColor} />
+      </section>
+
+      <section className="flex flex-col gap-1 border-t border-slate-800 bg-slate-900/80 pb-safe pt-2">
+        <div className="flex items-center justify-between px-3 text-xs text-slate-400">
+          <span>{myUsername ?? "..."}</span>
+          {canDraw && <span className="text-uno-yellow">Roba del mazo</span>}
+        </div>
+        <PlayerHand hand={myHand} topCard={topCard} isMyTurn={isMyTurn} onPlayCard={handlePlay} />
+      </section>
+
+      {pendingWild && (
+        <WildColorPicker
+          onConfirm={handleWildConfirm}
+          onCancel={() => setPendingWild(null)}
+        />
+      )}
+      {status === "finished" && winner && (
+        <GameOverModal
+          winner={winner}
+          scores={scores}
+          onBackToLobby={() => navigate("/")}
+        />
+      )}
     </main>
   );
 }
