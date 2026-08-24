@@ -9,7 +9,7 @@ export interface AuthUser {
 interface AuthState {
   token: string | null;
   user: AuthUser | null;
-  setSession: (token: string, user: AuthUser) => void;
+  setSession: (token: string, user: AuthUser | null) => void;
   setUser: (user: AuthUser) => void;
   clear: () => void;
 }
