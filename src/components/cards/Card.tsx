@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { cardLabel } from "../../game/card-label";
 import type { Card as UnoCard, CardColor } from "../../types";
 
@@ -6,8 +7,11 @@ interface CardProps {
   faceDown?: boolean;
   playable?: boolean;
   dimmed?: boolean;
+  selected?: boolean;
   onClick?: () => void;
   className?: string;
+  /** Override responsive de tamano/rotacion (useResponsiveHand). */
+  style?: CSSProperties;
 }
 
 const colorClasses: Record<CardColor, string> = {
@@ -35,13 +39,16 @@ export const Card = ({
   faceDown,
   playable,
   dimmed,
+  selected,
   onClick,
   className = "",
+  style,
 }: CardProps) => {
   if (faceDown || !card) {
     return (
       <div
         data-testid="card-back"
+        style={style}
         className={`flex h-28 w-20 shrink-0 items-center justify-center rounded-xl bg-slate-700 ring-1 ring-slate-500 ${className}`}
       >
         <div className="h-16 w-12 rounded-lg bg-slate-600/60" />
@@ -57,11 +64,12 @@ export const Card = ({
       data-testid={`card-${card.color}-${card.value}`}
       onClick={onClick}
       disabled={!onClick}
+      style={style}
       className={`relative flex h-28 w-20 shrink-0 items-center justify-center rounded-xl border-b-4 p-1.5 transition-transform ${colorClasses[card.color]} ${textClasses[card.color]} ${
         dimmed ? "opacity-40" : ""
       } ${playable ? "ring-2 ring-white" : ""} ${
-        onClick ? "cursor-pointer active:scale-95" : ""
-      } ${className}`}
+        selected ? "ring-4 ring-uno-yellow" : ""
+      } ${onClick ? "cursor-pointer active:scale-95" : ""} ${className}`}
     >
       <span className="absolute left-1.5 top-1 text-lg font-black leading-none">{label}</span>
       <span className="flex h-full w-full items-center justify-center rounded-lg bg-white/20">

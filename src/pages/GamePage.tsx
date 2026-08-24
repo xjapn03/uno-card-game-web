@@ -1,9 +1,10 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { getPlayableCards } from "../game/card-play";
 import { useGameSocket } from "../hooks/useGameSocket";
 import { useHydrateGame } from "../hooks/useGameState";
 import { useTableAnimations, animateMyPlay } from "../hooks/useTableAnimations";
+import { useTapGuard } from "../hooks/useTapGuard";
 import { useGameStore } from "../store/game.store";
 import type { Card, CardColor } from "../types";
 import { Spinner } from "../components/ui/Spinner";
@@ -54,6 +55,14 @@ export default function GamePage() {
   const setActiveColor = useGameStore((state) => state.setActiveColor);
 
   const [pendingWild, setPendingWild] = useState<Card | null>(null);
+  const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
+  const drawGuard = useTapGuard();
+
+  // Al cambiar la mano (jugada/robo confirmados) se limpia la seleccion.
+  const myHandLength = useGameStore((state) => state.myHand.length);
+  useEffect(() => {
+    setSelectedIndex(null);
+  }, [myHandLength]);
 
   if (!status) {
     return <Spinner label="Preparando la mesa..." />;
@@ -67,21 +76,40 @@ export default function GamePage() {
     Object.entries(usernameById).map(([userId, user]) => [user, Number(userId)])
   );
 
-  const handlePlay = (card: Card) => {
-    if (card.color === "wild") {
-      setPendingWild(card);
-      return;
-    }
+  /** Emite la jugada con animacion optimista. */
+  const playCard = (card: Card) => {
     animateMyPlayToDiscard(card);
     actions.playCard(card);
   };
 
+  /**
+   * Touch (PLAN-FRONTEND §9.2): primer toque selecciona la carta (la eleva);
+   * segundo toque (o el boton Jugar) confirma la jugada.
+   */
+  const handleSelectCard = (card: Card, index: number) => {
+    if (card.color === "wild") {
+      setPendingWild(card);
+      setSelectedIndex(null);
+      return;
+    }
+    if (selectedIndex === index) {
+      playCard(card);
+      setSelectedIndex(null);
+    } else {
+      setSelectedIndex(index);
+    }
+  };
+
+  const handlePlaySelected = () => {
+    if (selectedIndex == null) return;
+    const card = myHand[selectedIndex];
+    if (card) playCard(card);
+    setSelectedIndex(null);
+  };
+
   const handleWildConfirm = (color: CardColor) => {
     setActiveColor(color);
-    if (pendingWild) {
-      animateMyPlayToDiscard(pendingWild);
-      actions.playCard(pendingWild);
-    }
+    if (pendingWild) playCard(pendingWild);
     setPendingWild(null);
   };
 
@@ -97,7 +125,7 @@ export default function GamePage() {
 
   return (
     <main className="flex min-h-dvh flex-col bg-slate-950">
-      <header className="flex flex-wrap items-center justify-between gap-2 px-4 pb-2 pt-3">
+      <header className="flex flex-wrap items-center justify-between gap-2 px-safe pb-2 pt-3">
         <div className="flex items-center gap-2 text-xs text-slate-400">
           <span
             aria-hidden="true"
@@ -113,7 +141,7 @@ export default function GamePage() {
         )}
       </header>
 
-      <section className="flex flex-wrap items-start justify-center gap-3 px-4 py-2">
+      <section className="flex flex-wrap items-start justify-center gap-3 px-safe py-2">
         {opponents.length === 0 && (
           <p className="text-sm text-slate-500">Esperando jugadores...</p>
         )}
@@ -143,7 +171,7 @@ export default function GamePage() {
                 <button
                   type="button"
                   onClick={() => actions.challengeUno(userIdByUsername[name]!)}
-                  className="rounded-full bg-uno-red/20 px-2 py-0.5 text-xs font-semibold text-uno-red transition-colors hover:bg-uno-red/30"
+                  className="min-h-9 rounded-full bg-uno-red/20 px-3 py-1 text-xs font-semibold text-uno-red transition-colors hover:bg-uno-red/30"
                 >
                   Desafiar
                 </button>
@@ -152,9 +180,13 @@ export default function GamePage() {
         ))}
       </section>
 
-      <section className="flex flex-1 items-center justify-center gap-10 py-4">
+      <section className="flex flex-1 items-center justify-center gap-10 px-safe py-4">
         <div ref={deckRef}>
-          <Deck count={deckRemaining} disabled={!canDraw} onDraw={() => actions.drawCard()} />
+          <Deck
+            count={deckRemaining}
+            disabled={!canDraw}
+            onDraw={() => drawGuard(() => actions.drawCard())}
+          />
         </div>
         <div ref={discardRef}>
           <DiscardPile topCard={topCard} activeColor={activeColor} />
@@ -167,9 +199,24 @@ export default function GamePage() {
           {canDraw && <span className="text-uno-yellow">Roba del mazo</span>}
         </div>
         <div ref={handRef}>
-          <PlayerHand hand={myHand} topCard={topCard} isMyTurn={isMyTurn} onPlayCard={handlePlay} />
+          <PlayerHand
+            hand={myHand}
+            topCard={topCard}
+            isMyTurn={isMyTurn}
+            selectedIndex={selectedIndex}
+            onSelectCard={handleSelectCard}
+          />
         </div>
       </section>
+
+      {selectedIndex != null && (
+        <Button
+          onClick={handlePlaySelected}
+          className="fixed bottom-24 right-4 z-30 shadow-lg shadow-slate-950/50"
+        >
+          Jugar
+        </Button>
+      )}
 
       {/* Overlay fijo para las cartas voladoras (clonadas), sin capturar eventos. */}
       <div ref={overlayRef} className="pointer-events-none fixed inset-0 z-40" aria-hidden="true" />
