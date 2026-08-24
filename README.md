@@ -129,8 +129,9 @@ Estado de ramas (ver `PLAN-FRONTEND-UNO-CAPSTONE.md` §13):
 - ✅ `fe-socket-integration` — useGameSocket, game.store, reconexion (merged)
 - ✅ `fe-game-table-ui` — mesa completa (mano, mazo, descarte, turno, UNO, modales) (merged)
 - ✅ `fe-gsap-animations` — timelines GSAP (reparto, jugar, robar, UNO, victoria) (merged)
-- 🚧 `fe-responsive-mobile` — abanico responsive, safe-areas, seleccion por toque
-- ⏳ `fe-error-handling-and-toasts`, `fe-e2e-playwright`
+- ✅ `fe-responsive-mobile` — abanico responsive, safe-areas, seleccion por toque (merged)
+- 🚧 `fe-error-handling-and-toasts` — toasts REST + socket `error` + reconexion
+- ⏳ `fe-e2e-playwright`
 
 Commits en Conventional Commits, tests primero donde aplique (AAA).
 

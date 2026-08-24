@@ -2,6 +2,7 @@ import { useMemo, useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { getSocket, connectSocket, disconnectSocket } from "../sockets/socket";
 import * as gameEvents from "../sockets/game-events";
+import { useAuthStore } from "../store/auth.store";
 import type { Card, DealRequest } from "../types";
 
 export interface GameSocketActions {
@@ -40,9 +41,18 @@ export const useGameSocket = (gameId: number | string) => {
       queryClient.invalidateQueries({ queryKey: ["game-state", gameId] });
       queryClient.invalidateQueries({ queryKey: ["hand", gameId] });
     };
+    const onConnectError = (error: Error) => {
+      // Token invalido/expirado en el handshake -> sesion limpia y a login
+      // (igual que un 401 de REST, PLAN-FRONTEND §5.2).
+      if (/invalido|expired|token/i.test(error?.message ?? "")) {
+        useAuthStore.getState().clear();
+        window.location.assign("/login");
+      }
+    };
 
     socket.on("connect", onConnect);
     socket.on("disconnect", onDisconnect);
+    socket.on("connect_error", onConnectError);
     socket.on("player-joined", gameEvents.applyPlayerJoined);
     socket.on("cards-dealt", onCardsDealt);
     socket.on("card-played", gameEvents.applyCardPlayed);
@@ -56,6 +66,7 @@ export const useGameSocket = (gameId: number | string) => {
     return () => {
       socket.off("connect", onConnect);
       socket.off("disconnect", onDisconnect);
+      socket.off("connect_error", onConnectError);
       socket.off("player-joined", gameEvents.applyPlayerJoined);
       socket.off("cards-dealt", onCardsDealt);
       socket.off("card-played", gameEvents.applyCardPlayed);

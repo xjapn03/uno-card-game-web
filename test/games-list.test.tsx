@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router-dom";
 import * as gamesApi from "../src/api/games.api";
 import { GamesList } from "../src/components/lobby/GamesList";
+import { useToastStore } from "../src/store/toast.store";
 import { renderWithProviders } from "./test-utils";
 
 vi.mock("../src/api/games.api", () => ({
@@ -28,9 +29,18 @@ const waitingGame = {
   updatedAt: "2026-08-24T10:00:00.000Z",
 };
 
+const renderLobby = () =>
+  renderWithProviders(
+    <Routes>
+      <Route path="/" element={<GamesList />} />
+      <Route path="/games/:id" element={<p>sala-de-espera</p>} />
+    </Routes>
+  );
+
 describe("GamesList", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    useToastStore.getState().clearToasts();
   });
 
   it("muestra un estado vacio cuando no hay partidas disponibles", async () => {
@@ -38,7 +48,7 @@ describe("GamesList", () => {
     vi.mocked(gamesApi.listGames).mockResolvedValue({ data: [] } as never);
 
     // Act
-    renderWithProviders(<GamesList />);
+    renderLobby();
 
     // Assert
     expect(await screen.findByText(/aun no hay partidas/i)).toBeInTheDocument();
@@ -54,7 +64,7 @@ describe("GamesList", () => {
     } as never);
 
     // Act
-    renderWithProviders(<GamesList />);
+    renderLobby();
 
     // Assert
     expect(await screen.findByText("Partida 3")).toBeInTheDocument();
@@ -69,14 +79,8 @@ describe("GamesList", () => {
       data: { message: "User joined the game successfully" },
     } as never);
 
-    renderWithProviders(
-      <Routes>
-        <Route path="/" element={<GamesList />} />
-        <Route path="/games/:id" element={<p>sala-de-espera</p>} />
-      </Routes>
-    );
-
     // Act
+    renderLobby();
     await screen.findByText("Partida 3");
     await user.click(screen.getByRole("button", { name: "Unirse" }));
 
@@ -96,18 +100,36 @@ describe("GamesList", () => {
       } as never)
     );
 
-    renderWithProviders(
-      <Routes>
-        <Route path="/" element={<GamesList />} />
-        <Route path="/games/:id" element={<p>sala-de-espera</p>} />
-      </Routes>
-    );
-
     // Act
+    renderLobby();
     await screen.findByText("Partida 3");
     await user.click(screen.getByRole("button", { name: "Unirse" }));
 
     // Assert
     expect(await screen.findByText("sala-de-espera")).toBeInTheDocument();
+  });
+
+  it("muestra un toast si unirse falla por otra razon", async () => {
+    // Arrange
+    const user = userEvent.setup();
+    vi.mocked(gamesApi.listGames).mockResolvedValue({ data: [waitingGame] } as never);
+    vi.mocked(gamesApi.joinGame).mockRejectedValue(
+      new AxiosError("Request failed", "ERR_BAD_REQUEST", undefined, undefined, {
+        status: 403,
+        data: { errors: ["El juego no acepta nuevos jugadores."] },
+      } as never)
+    );
+
+    // Act
+    renderLobby();
+    await screen.findByText("Partida 3");
+    await user.click(screen.getByRole("button", { name: "Unirse" }));
+
+    // Assert
+    await waitFor(() =>
+      expect(useToastStore.getState().toasts[0]?.message).toBe(
+        "El juego no acepta nuevos jugadores."
+      )
+    );
   });
 });

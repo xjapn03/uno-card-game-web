@@ -1,5 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import { useDealCards } from "../../hooks/useWaitingRoom";
+import { notifyApiError } from "../../utils/api-error";
 import { Button } from "../ui/Button";
 
 interface DealButtonProps {
@@ -19,8 +20,8 @@ export const DealButton = ({ gameId }: DealButtonProps) => {
     try {
       await deal.mutateAsync();
       navigate(`/games/${gameId}/table`);
-    } catch {
-      // Toast centralizado en feature/fe-error-handling-and-toasts.
+    } catch (error) {
+      notifyApiError(error);
     }
   };
 

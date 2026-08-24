@@ -1,5 +1,6 @@
 import { usePlayers, useSetReady } from "../../hooks/useWaitingRoom";
 import { useAuthStore } from "../../store/auth.store";
+import { notifyApiError } from "../../utils/api-error";
 import { Button } from "../ui/Button";
 
 interface ReadyToggleProps {
@@ -28,8 +29,8 @@ export const ReadyToggle = ({ gameId }: ReadyToggleProps) => {
   const handleClick = async () => {
     try {
       await setReady.mutateAsync();
-    } catch {
-      // Toast centralizado en feature/fe-error-handling-and-toasts.
+    } catch (error) {
+      notifyApiError(error);
     }
   };
 

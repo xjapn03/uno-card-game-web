@@ -1,8 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { renderHook, waitFor } from "@testing-library/react";
+import { renderHook, waitFor, act } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { useGameSocket } from "../src/hooks/useGameSocket";
+import { useAuthStore } from "../src/store/auth.store";
 import { useGameStore } from "../src/store/game.store";
 import type { CardPlayedPayload } from "../src/types";
 
@@ -144,5 +145,25 @@ describe("useGameSocket", () => {
 
     // Assert
     expect(disconnectSocket).toHaveBeenCalledTimes(1);
+  });
+
+  it("connect_error con token invalido limpia la sesion y redirige a login", () => {
+    // Arrange
+    const assign = vi.fn();
+    Object.defineProperty(window, "location", {
+      value: { assign },
+      writable: true,
+      configurable: true,
+    });
+    const queryClient = new QueryClient();
+    useAuthStore.getState().setSession("token", { username: "alice", email: "a@b.c" });
+    renderGameSocket(4, queryClient);
+
+    // Act
+    act(() => socketMock.trigger("connect_error", new Error("Token invalido o expirado.")));
+
+    // Assert
+    expect(useAuthStore.getState().token).toBeNull();
+    expect(assign).toHaveBeenCalledWith("/login");
   });
 });

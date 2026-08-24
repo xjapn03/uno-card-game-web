@@ -1,4 +1,5 @@
 import { usePlayers, useStartGame } from "../../hooks/useWaitingRoom";
+import { notifyApiError } from "../../utils/api-error";
 import { Button } from "../ui/Button";
 
 interface StartButtonProps {
@@ -19,8 +20,8 @@ export const StartButton = ({ gameId }: StartButtonProps) => {
   const handleClick = async () => {
     try {
       await startGame.mutateAsync();
-    } catch {
-      // Toast centralizado en feature/fe-error-handling-and-toasts.
+    } catch (error) {
+      notifyApiError(error);
     }
   };
 
