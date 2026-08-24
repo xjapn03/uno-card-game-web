@@ -1,0 +1,43 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import * as gamesApi from "../api/games.api";
+import type { CreateGameFormValues } from "../validators/game.schema";
+
+/** Lista de juegos del lobby (GET /games, publico). */
+export const useGames = () =>
+  useQuery({
+    queryKey: ["games"],
+    queryFn: async () => (await gamesApi.listGames()).data,
+  });
+
+/** Detalle de un juego por id (status, creatorId, maxPlayers). */
+export const useGame = (gameId: number | string | undefined) =>
+  useQuery({
+    queryKey: ["game", gameId],
+    queryFn: async () => (await gamesApi.getGame(gameId!)).data,
+    enabled: Boolean(gameId),
+  });
+
+/** Crea una partida; al terminar invalida la lista del lobby. */
+export const useCreateGame = () => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (data: CreateGameFormValues) => (await gamesApi.createGame(data)).data,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["games"] });
+    },
+  });
+};
+
+/** Se une a una partida waiting; refresca lobby y roster. */
+export const useJoinGame = (gameId: number | string) => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async () => (await gamesApi.joinGame(gameId)).data,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["games"] });
+      queryClient.invalidateQueries({ queryKey: ["players", gameId] });
+    },
+  });
+};

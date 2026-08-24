@@ -1,13 +1,9 @@
 import { useAuthStore } from "../store/auth.store";
-import { Button } from "../components/ui/Button";
 import { Avatar } from "../components/ui/Avatar";
 import { LogoutButton } from "../components/auth/LogoutButton";
+import { GamesList } from "../components/lobby/GamesList";
+import { CreateGameForm } from "../components/lobby/CreateGameForm";
 
-/**
- * Placeholder del feature `fe-lobby-and-waiting-room`.
- * Aqui se listaran (GET /games), crearan (POST /games) y uniran
- * (POST /games/:id/join) las partidas en estado `waiting`.
- */
 export default function LobbyPage() {
   const user = useAuthStore((state) => state.user);
 
@@ -26,10 +22,14 @@ export default function LobbyPage() {
         </div>
       </header>
 
+      <section className="flex flex-col gap-4">
+        <h2 className="font-semibold text-slate-200">Partidas disponibles</h2>
+        <GamesList />
+      </section>
+
       <section className="rounded-2xl bg-slate-900 p-6 ring-1 ring-slate-700">
-        <h2 className="mb-4 font-semibold text-slate-200">Partidas disponibles</h2>
-        <p className="text-sm text-slate-400">Aun no hay partidas. Crea la primera.</p>
-        <Button className="mt-4">Crear partida</Button>
+        <h2 className="mb-4 font-semibold text-slate-200">Crear partida</h2>
+        <CreateGameForm />
       </section>
     </main>
   );
