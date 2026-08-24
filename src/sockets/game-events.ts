@@ -3,6 +3,7 @@ import { useToastStore } from "../store/toast.store";
 import type {
   CardDrawnPayload,
   CardPlayedPayload,
+  HandUpdatedPayload,
   PlayerJoinedPayload,
   SocketErrorPayload,
   UnoSaidPayload,
@@ -40,6 +41,10 @@ export const applyUnoSaid = (payload: UnoSaidPayload) => {
 
 export const applyUnoChallenged = (payload: UnoChallengedPayload) => {
   useGameStore.getState().applyUnoChallenged(payload);
+};
+
+export const applyHandUpdated = (payload: HandUpdatedPayload) => {
+  useGameStore.getState().applyHandUpdated(payload);
 };
 
 export const onSocketError = (payload: SocketErrorPayload) => {

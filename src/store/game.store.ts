@@ -7,6 +7,7 @@ import type {
   GameSocketEvent,
   GameState as GameStateResponse,
   GameStatus,
+  HandUpdatedPayload,
   PlayerJoinedPayload,
   TurnEntry,
   UnoSaidPayload,
@@ -82,6 +83,7 @@ interface GameStoreState {
   applyCardDrawn: (payload: CardDrawnPayload) => void;
   applyUnoSaid: (payload: UnoSaidPayload) => void;
   applyUnoChallenged: (payload: UnoChallengedPayload) => void;
+  applyHandUpdated: (payload: HandUpdatedPayload) => void;
 }
 
 const initialState = {
@@ -145,6 +147,7 @@ export const useGameStore = create<GameStoreState>()((set) => ({
       turnHistory: state.turn_history,
       winner: state.winner,
       scores: state.scores,
+      activeColor: state.active_color,
     }),
 
   applyPlayerJoined: ({ user_id, user }) =>
@@ -160,25 +163,34 @@ export const useGameStore = create<GameStoreState>()((set) => ({
   applyCardPlayed: (payload) =>
     set((state) => {
       const isMine = state.myUserId === payload.user_id;
-      const nextPlayers = {
+      let nextPlayers = {
         ...state.players,
         [payload.user]: {
           ...(state.players[payload.user] ?? { unoCalled: false }),
           cardCount: payload.cards,
         },
       };
+      // Penalidad (draw2/wild4): el jugador afectado robo cartas; el broadcast
+      // publica solo su conteo (sus cartas llegan por 'hand-updated' privado).
+      if (payload.penalty) {
+        const penaltyUser =
+          state.usernameById[payload.penalty.user_id] ?? `player-${payload.penalty.user_id}`;
+        nextPlayers = {
+          ...nextPlayers,
+          [penaltyUser]: {
+            ...(nextPlayers[penaltyUser] ?? { unoCalled: false }),
+            cardCount: payload.penalty.card_count,
+          },
+        };
+      }
       const entry: TurnEntry = {
         type: "play",
         userId: payload.user_id,
         card: payload.card,
         at: new Date().toISOString(),
       };
-      const isWild = payload.card.color === "wild";
-      const activeColor = isWild
-        ? isMine
-          ? state.activeColor
-          : null
-        : payload.card.color;
+      // El color activo lo define el backend (active_color del payload).
+      const activeColor = payload.active_color ?? null;
 
       if (payload.game_over) {
         const winnerName =
@@ -267,4 +279,12 @@ export const useGameStore = create<GameStoreState>()((set) => ({
         lastEvent: { name: "uno-challenged", payload },
       };
     }),
+
+  applyHandUpdated: ({ hand }) =>
+    set((state) => ({
+      myHand: hand,
+      players: state.myUsername
+        ? { ...state.players, [state.myUsername]: { ...(state.players[state.myUsername] ?? { unoCalled: false }), cardCount: hand.length } }
+        : state.players,
+    })),
 }));

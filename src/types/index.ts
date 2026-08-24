@@ -161,6 +161,7 @@ export interface GameState {
   turn_history: TurnEntry[];
   winner: string | null;
   scores: Record<string, number> | null;
+  active_color: CardColor | null;
 }
 
 /**
@@ -231,6 +232,8 @@ export interface TurnInfoPayload {
   direction: 1 | -1;
   deck_remaining: number;
   cards: number;
+  /** Color activo tras un comodin (lo define el backend). */
+  active_color?: CardColor | null;
 }
 
 export interface CardsDealtPayload extends TurnInfoPayload {
@@ -248,6 +251,8 @@ export interface CardPlayedPayload extends TurnInfoPayload {
   game_over?: boolean;
   winner?: number;
   score?: number;
+  /** Penalidad draw2/wild4: jugador afectado (robo de cartas) + su conteo. */
+  penalty?: { user_id: number; card_count: number };
 }
 
 export interface CardDrawnPayload extends TurnInfoPayload {
@@ -276,6 +281,12 @@ export interface SocketErrorPayload {
   errors: string[];
 }
 
+/** Evento PRIVADO: la mano real del jugador afectado tras una penalidad. */
+export interface HandUpdatedPayload {
+  game_id: number | string;
+  hand: Card[];
+}
+
 /**
  * Ultimo evento de socket aplicado al store (para disparar animaciones de la
  * mesa: cada reducer lo registra y el hook de animaciones reacciona).
@@ -295,13 +306,14 @@ export interface ServerToClientEvents {
   "card-drawn": (payload: CardDrawnPayload) => void;
   "uno-said": (payload: UnoSaidPayload) => void;
   "uno-challenged": (payload: UnoChallengedPayload) => void;
+  "hand-updated": (payload: HandUpdatedPayload) => void;
   error: (payload: SocketErrorPayload) => void;
 }
 
 export interface ClientToServerEvents {
   join: (gameId: number | string) => void;
   deal: (payload: { gameId: number | string; options?: DealRequest }) => void;
-  "play-card": (payload: { gameId: number | string; card: Card }) => void;
+  "play-card": (payload: { gameId: number | string; card: Card; chosenColor?: CardColor }) => void;
   "draw-card": (gameId: number | string) => void;
   "say-uno": (gameId: number | string) => void;
   "challenge-uno": (payload: ChallengeUnoRequest & { gameId: number | string }) => void;

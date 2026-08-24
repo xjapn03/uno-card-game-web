@@ -73,17 +73,17 @@ export default function GamePage() {
   }
 
   const isMyTurn = myUsername !== null && currentPlayer === myUsername;
-  const playableCards = getPlayableCards(myHand, topCard);
+  const playableCards = getPlayableCards(myHand, topCard, activeColor);
   const canDraw = isMyTurn && playableCards.length === 0;
   const opponents = Object.keys(players).filter((name) => name !== myUsername);
   const userIdByUsername = Object.fromEntries(
     Object.entries(usernameById).map(([userId, user]) => [user, Number(userId)])
   );
 
-  /** Emite la jugada con animacion optimista. */
-  const playCard = (card: Card) => {
+  /** Emite la jugada con animacion optimista (y el color elegido en comodin). */
+  const playCard = (card: Card, chosenColor?: CardColor) => {
     animateMyPlayToDiscard(card);
-    actions.playCard(card);
+    actions.playCard(card, chosenColor);
   };
 
   /**
@@ -113,7 +113,7 @@ export default function GamePage() {
 
   const handleWildConfirm = (color: CardColor) => {
     setActiveColor(color);
-    if (pendingWild) playCard(pendingWild);
+    if (pendingWild) playCard(pendingWild, color);
     setPendingWild(null);
   };
 
@@ -138,11 +138,6 @@ export default function GamePage() {
           {isConnected ? "Conectado" : "Reconectando..."}
         </div>
         <TurnIndicator currentPlayer={currentPlayer} isMyTurn={isMyTurn} direction={direction} />
-        {myHand.length === 1 && status === "active" && (
-          <Button variant="danger" onClick={() => actions.sayUno()} className="animate-pulse">
-            UNO!
-          </Button>
-        )}
       </header>
 
       <section className="flex flex-wrap items-start justify-center gap-3 px-safe py-2">
@@ -206,12 +201,23 @@ export default function GamePage() {
           <PlayerHand
             hand={myHand}
             topCard={topCard}
+            activeColor={activeColor}
             isMyTurn={isMyTurn}
             selectedIndex={selectedIndex}
             onSelectCard={handleSelectCard}
           />
         </div>
       </section>
+
+      {myHand.length === 1 && status === "active" && (
+        <Button
+          variant="danger"
+          onClick={() => actions.sayUno()}
+          className="fixed bottom-40 left-1/2 z-30 -translate-x-1/2 animate-pulse text-lg shadow-lg shadow-slate-950/60"
+        >
+          UNO!
+        </Button>
+      )}
 
       {selectedIndex != null && (
         <Button

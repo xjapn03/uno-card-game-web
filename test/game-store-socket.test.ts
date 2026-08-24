@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { useGameStore } from "../src/store/game.store";
-import type { CardPlayedPayload, GameState as GameStateResponse } from "../src/types";
+import type { Card, CardPlayedPayload, GameState as GameStateResponse } from "../src/types";
 
 const seedStore = () => {
   const store = useGameStore.getState();
@@ -46,6 +46,7 @@ describe("game.store · reducers de eventos de socket", () => {
         turn_history: [],
         winner: null,
         scores: null,
+        active_color: null,
       };
 
       // Act
@@ -234,7 +235,7 @@ describe("game.store · reducers de eventos de socket", () => {
     });
   });
 
-  describe("activeColor (comodin: color elegido solo en la UI)", () => {
+  describe("activeColor (lo define el backend via active_color del payload)", () => {
     it("una carta de color fija el color activo", () => {
       // Arrange
       seedStore();
@@ -249,16 +250,16 @@ describe("game.store · reducers de eventos de socket", () => {
         direction: 1,
         deck_remaining: 39,
         cards: 2,
+        active_color: "green",
       });
 
       // Assert
       expect(useGameStore.getState().activeColor).toBe("green");
     });
 
-    it("mi comodin conserva el color que elegí en la UI", () => {
+    it("un comodin usa el color activo elegido enviado por el backend", () => {
       // Arrange
       seedStore();
-      useGameStore.getState().setActiveColor("yellow");
 
       // Act
       useGameStore.getState().applyCardPlayed({
@@ -270,16 +271,16 @@ describe("game.store · reducers de eventos de socket", () => {
         direction: 1,
         deck_remaining: 39,
         cards: 2,
+        active_color: "yellow",
       });
 
       // Assert
       expect(useGameStore.getState().activeColor).toBe("yellow");
     });
 
-    it("el comodin de un rival deja el color activo en null (desconocido)", () => {
+    it("sin active_color en el payload, el color activo queda en null", () => {
       // Arrange
       seedStore();
-      useGameStore.getState().setActiveColor("yellow");
 
       // Act
       useGameStore.getState().applyCardPlayed({
@@ -295,6 +296,52 @@ describe("game.store · reducers de eventos de socket", () => {
 
       // Assert
       expect(useGameStore.getState().activeColor).toBeNull();
+    });
+  });
+
+  describe("applyHandUpdated (evento privado de penalidad)", () => {
+    it("actualiza mi mano y mi conteo tras robar por penalidad", () => {
+      // Arrange
+      seedStore();
+      const newHand: Card[] = [
+        { color: "blue", value: "5" },
+        { color: "yellow", value: "skip" },
+        { color: "green", value: "2" },
+      ];
+
+      // Act
+      useGameStore.getState().applyHandUpdated({ game_id: 4, hand: newHand });
+
+      // Assert
+      const s = useGameStore.getState();
+      expect(s.myHand).toEqual(newHand);
+      expect(s.players.alice.cardCount).toBe(3);
+    });
+  });
+
+  describe("penalidad draw2/wild4 en applyCardPlayed", () => {
+    it("actualiza el conteo del jugador afectado", () => {
+      // Arrange
+      seedStore();
+
+      // Act
+      useGameStore.getState().applyCardPlayed({
+        user_id: 1,
+        user: "alice",
+        card: { color: "red", value: "draw2" },
+        message: "Card played successfully",
+        current_player: "bob",
+        direction: 1,
+        deck_remaining: 38,
+        cards: 2,
+        active_color: "red",
+        penalty: { user_id: 2, card_count: 7 },
+      });
+
+      // Assert
+      const s = useGameStore.getState();
+      expect(s.players.bob.cardCount).toBe(7);
+      expect(s.players.alice.cardCount).toBe(2);
     });
   });
 

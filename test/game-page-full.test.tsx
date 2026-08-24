@@ -195,7 +195,7 @@ describe("GamePage (mesa completa)", () => {
     await waitFor(() =>
       expect(socketMock.socket.emitted).toContainEqual([
         "play-card",
-        { gameId: "4", card: { color: "wild", value: "wild" } },
+        { gameId: "4", card: { color: "wild", value: "wild" }, chosenColor: "yellow" },
       ])
     );
     expect(useGameStore.getState().activeColor).toBe("yellow");

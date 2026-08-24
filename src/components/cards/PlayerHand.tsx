@@ -1,11 +1,12 @@
 import { isCardPlayable } from "../../game/card-play";
 import { useResponsiveHand } from "../../hooks/useResponsiveHand";
-import type { Card as UnoCard } from "../../types";
+import type { Card as UnoCard, CardColor } from "../../types";
 import { Card } from "./Card";
 
 interface PlayerHandProps {
   hand: UnoCard[];
   topCard: UnoCard | null;
+  activeColor?: CardColor | null;
   isMyTurn: boolean;
   selectedIndex?: number | null;
   onSelectCard: (card: UnoCard, index: number) => void;
@@ -16,12 +17,13 @@ interface PlayerHandProps {
  * - compact (<640px): cartas pequenas solapadas + scroll tactil.
  * - comfortable (>=640px): cartas con espacio.
  * - wide (>=1024px): abanico con rotacion por indice (curvatura real).
- * Las jugables se resaltan; las demas se atenuan. En touch, tocar una carta
- * la SELECCIONA (doble confirmacion, §9.2) y la carta elegida se resalta.
+ * Las jugables se resaltan (sobre el top card y el color activo tras un
+ * comodin); las demas se atenuan. En touch, tocar una carta la SELECCIONA.
  */
 export const PlayerHand = ({
   hand,
   topCard,
+  activeColor,
   isMyTurn,
   selectedIndex,
   onSelectCard,
@@ -37,8 +39,8 @@ export const PlayerHand = ({
       }`}
     >
       {hand.map((card, index) => {
-        const playable = isMyTurn && isCardPlayable(card, topCard);
-        const dimmed = !isCardPlayable(card, topCard);
+        const playable = isMyTurn && isCardPlayable(card, topCard, activeColor);
+        const dimmed = !isCardPlayable(card, topCard, activeColor);
         return (
           <Card
             key={`${card.color}-${card.value}-${index}`}

@@ -67,6 +67,24 @@ describe("PlayerHand", () => {
     expect(onSelectCard).not.toHaveBeenCalled();
   });
 
+  it("sobre un comodin solo resalta el color activo", () => {
+    // Arrange: top card es un comodin y el color activo elegido fue "red"
+    render(
+      <PlayerHand
+        hand={hand}
+        topCard={{ color: "wild", value: "wild" }}
+        activeColor="red"
+        isMyTurn
+        onSelectCard={() => {}}
+      />
+    );
+
+    // Assert
+    expect(screen.getByTestId("card-red-9")).not.toHaveClass("opacity-40");
+    expect(screen.getByTestId("card-blue-3")).toHaveClass("opacity-40");
+    expect(screen.getByTestId("card-wild-wild")).not.toHaveClass("opacity-40");
+  });
+
   it("marca la carta seleccionada con el anillo de seleccion", () => {
     // Arrange
     render(

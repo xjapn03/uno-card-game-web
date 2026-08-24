@@ -2,11 +2,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as gamesApi from "../api/games.api";
 import type { CreateGameFormValues } from "../validators/game.schema";
 
-/** Lista de juegos del lobby (GET /games, publico). */
+/** Lista de juegos del lobby (GET /games, publico). Polling para ver en
+ * tiempo real las partidas nuevas creadas por otros (sin recargar). */
 export const useGames = () =>
   useQuery({
     queryKey: ["games"],
     queryFn: async () => (await gamesApi.listGames()).data,
+    refetchInterval: 3000,
   });
 
 /**
