@@ -1,0 +1,31 @@
+# Dependencias
+node_modules/
+
+# Build
+dist/
+dist-ssr/
+
+# Cobertura y reportes de tests
+coverage/
+playwright-report/
+test-results/
+
+# Entorno (nunca subir secretos)
+.env
+.env.local
+.env.*.local
+
+# Logs
+logs/
+*.log
+npm-debug.log*
+
+# Editor
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+
+# TypeScript incremental
+*.tsbuildinfo
+node_modules/.tmp/

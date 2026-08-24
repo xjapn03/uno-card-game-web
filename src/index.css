@@ -1,0 +1,51 @@
+@import "tailwindcss";
+
+/*
+ * Tokens de theming UNO (Tailwind v4 usa @theme para generar utilidades).
+ * Colores oficiales de las cartas + paleta oscura de mesa.
+ */
+@theme {
+  --color-uno-red: #e53935;
+  --color-uno-red-dark: #b71c1c;
+  --color-uno-yellow: #fdd835;
+  --color-uno-yellow-dark: #f9a825;
+  --color-uno-green: #43a047;
+  --color-uno-green-dark: #2e7d32;
+  --color-uno-blue: #1e88e5;
+  --color-uno-blue-dark: #1565c0;
+  --color-uno-wild: #37474f;
+
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Altura 100dvh (dynamic viewport) para evitar el salto de la barra de
+ * direcciones en mobile (PLAN-FRONTEND §9.3). */
+html,
+body,
+#root {
+  height: 100%;
+  min-height: 100dvh;
+}
+
+body {
+  @apply bg-slate-950 text-slate-100 antialiased;
+  overscroll-behavior: none;
+}
+
+/* Area segura inferior para la mano en mobile (safe-area-inset-bottom). */
+.pb-safe {
+  padding-bottom: max(env(safe-area-inset-bottom), 1rem);
+}
+
+/* Respeta prefers-reduced-motion a nivel global; las timelines GSAP
+ * adicionalmente se acortan a un fade (PLAN-FRONTEND §8.3). */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

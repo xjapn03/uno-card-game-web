@@ -1,93 +1,137 @@
-# UNO-capstone-frontend
+# UNO Capstone — Frontend (SPA)
 
+[![Vite](https://img.shields.io/badge/Vite-8.2-646CFF?logo=vite&logoColor=white)](package.json)
+[![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white)](package.json)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?logo=typescript&logoColor=white)](package.json)
+[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4.3-38BDF8?logo=tailwindcss&logoColor=white)](package.json)
+[![Socket.IO](https://img.shields.io/badge/Socket.IO-4.8-010101?logo=socket.io&logoColor=white)](package.json)
 
+[![Vitest](https://img.shields.io/badge/tests-Vitest-C21325?logo=vitest&logoColor=white)](package.json)
+[![Playwright](https://img.shields.io/badge/E2E-Playwright-2EAD33?logo=playwright&logoColor=white)](package.json)
 
-## Getting started
+Cliente web del proyecto final de Programacion 4: version digital del juego de
+cartas **UNO**. Consume el backend documentado en el README de
+`UNO-capstone` (Node 18 + Express 5 + Sequelize + PostgreSQL + Socket.IO 4.8.3,
+JWT + blacklist, estado de partida en memoria).
 
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
+El contrato REST y los eventos de socket que consume este frontend estan
+tipados en `src/types/index.ts` y **verificados** contra el codigo real del
+backend (no contra un contrato ideal).
 
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
+---
 
-## Add your files
+## Stack
 
-* [Create](https://docs.gitlab.com/user/project/repository/web_editor/#create-a-file) or [upload](https://docs.gitlab.com/user/project/repository/web_editor/#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
+| Categoria | Eleccion | Por que |
+|---|---|---|
+| Build tool | **Vite 8** | HMR, build optimizado con code-splitting por ruta |
+| Framework | **React 19 + TypeScript 5.9** | Tipar payloads de REST y socket (evita bugs tipo `gameId` string vs number) |
+| Estado global | **Zustand 5** | Store simple para partida/auth, sin boilerplate de Redux |
+| Datos server | **TanStack Query 5** | Cache, reintentos e invalidacion para login/historial/scores |
+| Tiempo real | **socket.io-client 4.8.3** | Misma version mayor que el servidor (protocolo no intercambiable) |
+| Estilos | **Tailwind CSS 4** | Layout responsive mobile-first + tokens de theming UNO |
+| Animaciones | **GSAP 3 (+ @gsap/react)** | Control fino de timelines (reparto, arco de carta, shake) |
+| Formularios | **React Hook Form + Zod** | Validacion en cliente con el mismo shape que el backend |
+| Testing | **Vitest + Testing Library + Playwright** | Unit/integracion y E2E contra el backend en Docker |
+
+---
+
+## Arquitectura
 
 ```
-cd existing_repo
-git remote add origin https://gitlab.com/jala-university1/cohort-5/ES.CSPR-244.GA.T2.26.M1/SD/capstones/capstone-juan-peraza0125/uno-capstone-frontend.git
-git branch -M main
-git push -uf origin main
+src/
+├── api/          → Clientes REST tipados (http.ts + auth/games/game-state)
+├── sockets/      → Instancia unica de socket.io-client + mapa de eventos
+├── store/        → auth.store (Zustand + persist) y game.store (esqueleto)
+├── components/   → cards/, table/, lobby/, modals/, ui/ (design system base)
+├── pages/        → Login, Register, Lobby, WaitingRoom, GamePage
+├── hooks/        → useAuth, useGameSocket, useResponsiveHand
+├── animations/   → Timelines GSAP (deal, play, draw, celebrate)
+├── types/        → Contrato REST + WebSocket verificado contra el backend
+├── router.tsx    → Rutas con code-splitting (React.lazy) + guard de auth
+└── main.tsx
 ```
 
-## Integrate with your tools
+### Reglas de integracion clave (verificadas)
 
-* [Set up project integrations](https://gitlab.com/jala-university1/cohort-5/ES.CSPR-244.GA.T2.26.M1/SD/capstones/capstone-juan-peraza0125/uno-capstone-frontend/-/settings/integrations)
+- **`cards-dealt` NO trae el estado** → al recibirlo se refetchea
+  `GET /games/:id/state` + `GET /games/:id/hand` para hidratar la mesa.
+- **`card-drawn` se emite al room con la `card`** → el cliente solo revela la
+  carta robada al `user_id` propio; los demas solo ven el conteo.
+- **`card-played`** trae `game_over`/`winner`/`score` cuando la partida termina.
+- **Store en vivo**: se hidrata con GET y luego se actualiza SOLO con eventos de
+  socket. Nunca mezclar lecturas parciales (PLAN-FRONTEND §6.1).
+- **Feedback optimista controlado**: la UI anima de inmediato pero espera la
+  confirmacion del backend (`card-played`/`error`) antes de dar la jugada por
+  hecha (§6.4).
 
-## Collaborate with your team
+---
 
-* [Invite team members and collaborators](https://docs.gitlab.com/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/user/project/merge_requests/creating_merge_requests/)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/user/project/issues/managing_issues/#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+## Requisitos
 
-## Test and Deploy
+- Node.js >= 22 (Vite 8)
+- Backend corriendo en `http://localhost:3000` (ver README de `UNO-capstone`)
 
-Use the built-in continuous integration in GitLab.
+## Setup
 
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/topics/autodevops/requirements/)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ci/environments/protected_environments/)
+```bash
+npm install
 
-***
+# 1. Configurar entorno
+cp .env.example .env
+# Editar si el backend no corre en localhost:3000
 
-# Editing this README
+# 2. Backend: CORS para este origen (en UNO-capstone/.env)
+# CORS_ORIGIN=http://localhost:5173
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+# 3. Levantar frontend
+npm run dev
+# → http://localhost:5173
+```
 
-## Suggestions for a good README
+## Variables de entorno
 
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
+| Variable | Default | Descripcion |
+|---|---|---|
+| `VITE_API_URL` | `http://localhost:3000/api` | Base del backend REST |
+| `VITE_SOCKET_URL` | `http://localhost:3000` | Base del backend WebSocket |
 
-## Name
-Choose a self-explaining name for your project.
+## Comandos
 
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
+| Comando | Descripcion |
+|---|---|
+| `npm run dev` | Dev server con HMR |
+| `npm run build` | Typecheck (`tsc -b`) + build de produccion |
+| `npm run typecheck` | Typecheck de TS |
+| `npm test` | Suites Vitest (unit/integracion) |
+| `npm run test:coverage` | Tests + reporte de cobertura (lcov) |
+| `npm run e2e` | Suite Playwright (requiere backend + navegadores) |
 
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
+---
 
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
+## GitFlow
 
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
+- `main`: releases. Contiene la base de estructura y arquitectura.
+- `develop`: integracion. Nace de `main`.
+- `feature/*`: cada feature de UI sale de `develop` y se integra por MR.
 
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
+Ramas planificadas (ver `PLAN-FRONTEND-UNO-CAPSTONE.md` §13):
+`fe-auth-flow`, `fe-lobby-and-waiting-room`, `fe-socket-integration`,
+`fe-game-table-ui`, `fe-gsap-animations`, `fe-responsive-mobile`,
+`fe-error-handling-and-toasts`, `fe-e2e-playwright`.
 
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
+Commits en Conventional Commits, tests primero donde aplique (AAA).
 
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
+---
 
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
+## Ajustes de integracion al backend (pendientes en `UNO-capstone`)
 
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
+1. **`GET /games/:id/players`** debe devolver `[{ user_id, user }]` en lugar de
+   `[usernames]` — necesario para el boton "Desafiar" y para mapear
+   userId <-> username del historial.
+2. **Recomendado**: evento privado `hand-updated` tras play/draw/challenge.
+3. **Recomendado (privacidad)**: `card-drawn` sin `card` en el broadcast al room.
 
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
-
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
-
-## License
-For open source projects, say how it is licensed.
-
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+> Nota: CORS ya esta implementado en el backend (HTTP y Socket.IO, via
+> `CORS_ORIGIN`). El re-join de sala al reconectar es comportamiento del
+> cliente (re-emitir `join` en cada `connect`).

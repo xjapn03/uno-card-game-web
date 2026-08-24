@@ -1,0 +1,284 @@
+/**
+ * Tipos del contrato REST/WebSocket del backend UNO-capstone.
+ *
+ * Verificados contra `UNO-capstone/src` (routes, controllers, services y
+ * sockets) el 2026-08-24. NUNCA inventar un campo aqui: si el backend no lo
+ * devuelve, no debe existir en estos tipos.
+ */
+
+// ---------------------------------------------------------------------------
+// Cartas
+// ---------------------------------------------------------------------------
+
+export type CardColor = "red" | "yellow" | "green" | "blue" | "wild";
+
+export type CardValue =
+  | "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9"
+  | "skip"
+  | "reverse"
+  | "draw2"
+  | "wild"
+  | "wild4";
+
+export interface Card {
+  color: CardColor;
+  value: CardValue;
+}
+
+// ---------------------------------------------------------------------------
+// Autenticacion (GET/POST /api/auth)
+// ---------------------------------------------------------------------------
+
+export interface RegisterRequest {
+  username: string;
+  email: string;
+  password: string;
+}
+
+export interface LoginRequest {
+  username: string;
+  password: string;
+}
+
+export interface LoginResponse {
+  access_token: string;
+}
+
+export interface ProfileResponse {
+  username: string;
+  email: string;
+}
+
+export interface MessageResponse {
+  message: string;
+}
+
+export interface ErrorResponse {
+  errors: string[];
+}
+
+// ---------------------------------------------------------------------------
+// Juegos / sesiones (CRUD + sesiones /api/games)
+// ---------------------------------------------------------------------------
+
+export type GameStatus = "waiting" | "active" | "finished";
+
+export interface Game {
+  id: number;
+  title: string;
+  status: GameStatus;
+  maxPlayers: number;
+  creatorId: number | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CreateGameRequest {
+  title: string;
+  maxPlayers: number;
+}
+
+export interface CreateGameResponse {
+  message: string;
+  game_id: number;
+}
+
+export interface DealRequest {
+  cardsPerPlayer?: number;
+}
+
+export interface DealResponse {
+  message: string;
+  players_dealt: number;
+  cards_per_player: number;
+}
+
+export interface PlayCardRequest extends Card {}
+
+export interface PlayCardResponse {
+  message: string;
+  game_over?: boolean;
+  winner?: number;
+  score?: number;
+}
+
+export interface DrawCardResponse {
+  message: string;
+  card: Card;
+}
+
+export interface ChallengeUnoRequest {
+  challengedUserId: number;
+}
+
+export interface ChallengeUnoResponse {
+  message: string;
+  challenged: number;
+  penalty_cards: number;
+}
+
+// ---------------------------------------------------------------------------
+// Game State (lectura publica /api/games/:id/...)
+// ---------------------------------------------------------------------------
+
+export interface PlayerInfo {
+  cards: number;
+  uno_called: boolean;
+}
+
+export type TurnEntry = PlayTurnEntry | DrawTurnEntry | ChallengeTurnEntry;
+
+export interface PlayTurnEntry {
+  type: "play";
+  userId: number;
+  card: Card;
+  at: string;
+}
+
+export interface DrawTurnEntry {
+  type: "draw";
+  userId: number;
+  card: Card;
+  at: string;
+}
+
+export interface ChallengeTurnEntry {
+  type: "challenge";
+  challengerId: number;
+  challengedUserId: number;
+  cards: Card[];
+  at: string;
+}
+
+export interface GameState {
+  game_id: number;
+  state: GameStatus;
+  current_player: string | null;
+  direction: 1 | -1;
+  players: Record<string, PlayerInfo>;
+  top_card: Card | null;
+  deck_remaining: number;
+  turn_history: TurnEntry[];
+  winner: string | null;
+  scores: Record<string, number> | null;
+}
+
+/**
+ * Ajuste de integracion con el backend (MR en UNO-capstone):
+ * GET /games/:id/players pasara de devolver [usernames] a devolver
+ * [{ user_id, user }], necesario para el boton "Desafiar" y para mapear
+ * userId <-> username en el historial.
+ */
+export interface PlayerRef {
+  user_id: number;
+  user: string;
+}
+
+export interface PlayersResponse {
+  game_id: number;
+  players: PlayerRef[];
+}
+
+export interface CurrentPlayerResponse {
+  game_id: number;
+  current_player: string | null;
+}
+
+export interface TopCardResponse {
+  game_id: number;
+  top_card: Card | null;
+}
+
+export interface ScoresResponse {
+  game_id: number;
+  scores: Record<string, number>;
+}
+
+export interface HandResponse {
+  game_id: number;
+  user_id: number;
+  count: number;
+  hand: Card[];
+}
+
+export interface HistoryResponse {
+  game_id: number;
+  turn_history: TurnEntry[];
+}
+
+// ---------------------------------------------------------------------------
+// WebSocket (Req. 12) — eventos socket.io-client 4.8.x
+// ---------------------------------------------------------------------------
+
+export interface JoinedPayload {
+  game_id: number;
+  user: string;
+}
+
+export interface PlayerJoinedPayload {
+  user_id: number;
+  user: string;
+}
+
+export interface CardsDealtPayload {
+  message: string;
+  players_dealt: number;
+  cards_per_player: number;
+  user: string;
+}
+
+export interface CardPlayedPayload {
+  user_id: number;
+  user: string;
+  card: Card;
+  message: string;
+  game_over?: boolean;
+  winner?: number;
+  score?: number;
+}
+
+export interface CardDrawnPayload {
+  user_id: number;
+  user: string;
+  message: string;
+  card: Card;
+}
+
+export interface UnoSaidPayload {
+  user_id: number;
+  user: string;
+  message: string;
+}
+
+export interface UnoChallengedPayload {
+  user_id: number;
+  user: string;
+  message: string;
+  challenged: number;
+  penalty_cards: number;
+}
+
+export interface SocketErrorPayload {
+  statusCode: number;
+  errors: string[];
+}
+
+export interface ServerToClientEvents {
+  joined: (payload: JoinedPayload) => void;
+  "player-joined": (payload: PlayerJoinedPayload) => void;
+  "cards-dealt": (payload: CardsDealtPayload) => void;
+  "card-played": (payload: CardPlayedPayload) => void;
+  "card-drawn": (payload: CardDrawnPayload) => void;
+  "uno-said": (payload: UnoSaidPayload) => void;
+  "uno-challenged": (payload: UnoChallengedPayload) => void;
+  error: (payload: SocketErrorPayload) => void;
+}
+
+export interface ClientToServerEvents {
+  join: (gameId: number | string) => void;
+  deal: (payload: { gameId: number | string; options?: DealRequest }) => void;
+  "play-card": (payload: { gameId: number | string; card: Card }) => void;
+  "draw-card": (gameId: number | string) => void;
+  "say-uno": (gameId: number | string) => void;
+  "challenge-uno": (payload: ChallengeUnoRequest & { gameId: number | string }) => void;
+}
