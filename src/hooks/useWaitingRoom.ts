@@ -12,7 +12,7 @@ import * as gameStateApi from "../api/game-state.api";
 export const usePlayers = (gameId: number | string) =>
   useQuery({
     queryKey: ["players", gameId],
-    queryFn: async () => (await gameStateApi.getPlayers(gameId)).data,
+    queryFn: async () => (await gameStateApi.getPlayers(gameId, { cacheBust: true })).data,
     refetchInterval: 3000,
   });
 
