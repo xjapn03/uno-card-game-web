@@ -54,8 +54,15 @@ src/
 
 ### Reglas de integracion clave (verificadas)
 
-- **`cards-dealt` NO trae el estado** → al recibirlo se refetchea
-  `GET /games/:id/state` + `GET /games/:id/hand` para hidratar la mesa.
+- **`GET /games/:id/players`** devuelve `[{ user_id, user, is_ready }]`
+  (contrato nuevo, backend `feature/fe-players-roster`) — la sala de espera
+  usa `is_ready`; "Desafiar" y el historial usan `user_id`.
+- **Payloads de socket enriquecidos** (backend `feature/fe-socket-state-payloads`):
+  `cards-dealt`, `card-played`, `card-drawn` y `uno-challenged` incluyen
+  `current_player`, `direction`, `deck_remaining` y `cards` (conteo del jugador
+  afectado) — el frontend sincroniza turno/mazo sin polling.
+- **`cards-dealt` NO trae el estado completo** → al recibirlo se refetchea
+  `GET /games/:id/state` + `GET /games/:id/hand` para hidratar las manos.
 - **`card-drawn` se emite al room con la `card`** → el cliente solo revela la
   carta robada al `user_id` propio; los demas solo ven el conteo.
 - **`card-played`** trae `game_over`/`winner`/`score` cuando la partida termina.
@@ -115,22 +122,32 @@ npm run dev
 - `develop`: integracion. Nace de `main`.
 - `feature/*`: cada feature de UI sale de `develop` y se integra por MR.
 
-Ramas planificadas (ver `PLAN-FRONTEND-UNO-CAPSTONE.md` §13):
-`fe-auth-flow`, `fe-lobby-and-waiting-room`, `fe-socket-integration`,
-`fe-game-table-ui`, `fe-gsap-animations`, `fe-responsive-mobile`,
-`fe-error-handling-and-toasts`, `fe-e2e-playwright`.
+Estado de ramas (ver `PLAN-FRONTEND-UNO-CAPSTONE.md` §13):
+
+- ✅ `fe-auth-flow` — login/registro/logout + auth.store (merged a develop)
+- ✅ `fe-lobby-and-waiting-room` — listar/crear/unirse/ready/start (merged)
+- 🚧 `fe-socket-integration` — useGameSocket, game.store, reconexion (en curso)
+- ⏳ `fe-game-table-ui`, `fe-gsap-animations`, `fe-responsive-mobile`,
+  `fe-error-handling-and-toasts`, `fe-e2e-playwright`
 
 Commits en Conventional Commits, tests primero donde aplique (AAA).
 
 ---
 
-## Ajustes de integracion al backend (pendientes en `UNO-capstone`)
+## Ajustes de integracion al backend
 
-1. **`GET /games/:id/players`** debe devolver `[{ user_id, user }]` en lugar de
-   `[usernames]` — necesario para el boton "Desafiar" y para mapear
-   userId <-> username del historial.
-2. **Recomendado**: evento privado `hand-updated` tras play/draw/challenge.
-3. **Recomendado (privacidad)**: `card-drawn` sin `card` en el broadcast al room.
+Resueltos (merged en `UNO-capstone/develop`):
+
+1. **`GET /games/:id/players`** devuelve `[{ user_id, user, is_ready }]`
+   (`feature/fe-players-roster`).
+2. **Payloads de socket enriquecidos** (`withTurnInfo` en `game.socket.js`):
+   `current_player`, `direction`, `deck_remaining`, `cards`
+   (`feature/fe-socket-state-payloads`).
+
+Recomendados (no bloquean el MVP):
+
+3. Evento privado `hand-updated` tras play/draw/challenge.
+4. `card-drawn` sin la `card` en el broadcast al room (privacidad).
 
 > Nota: CORS ya esta implementado en el backend (HTTP y Socket.IO, via
 > `CORS_ORIGIN`). El re-join de sala al reconectar es comportamiento del
