@@ -144,6 +144,7 @@ Estado de ramas (ver `PLAN-FRONTEND-UNO-CAPSTONE.md` §13):
 - ✅ `fe-responsive-mobile` — abanico responsive, safe-areas, seleccion por toque (merged)
 - ✅ `fe-error-handling-and-toasts` — toasts REST + socket `error` + reconexion (merged)
 - ✅ `fe-e2e-playwright` — flujo E2E completo contra el backend real
+- ✅ `fe-history-panel` — panel de historial (drawer en mobile / sidebar en desktop)
 
 Commits en Conventional Commits, tests primero donde aplique (AAA).
 
