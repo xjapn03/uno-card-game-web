@@ -101,6 +101,34 @@ describe("useGameSocket", () => {
     expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["hand", 4] });
   });
 
+  it("reconnect re-hace join e invalida /state y /hand", () => {
+    // Arrange
+    const queryClient = new QueryClient();
+    const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
+    renderGameSocket(4, queryClient);
+
+    // Act
+    act(() => socketMock.trigger("reconnect"));
+
+    // Assert
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["game-state", 4] });
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["hand", 4] });
+    const joins = socketMock.socket.emitted.filter(([event]) => event === "join");
+    expect(joins).toHaveLength(2);
+  });
+
+  it("el connect inicial NO invalida /state ni /hand (evita la carrera)", () => {
+    // Arrange
+    const queryClient = new QueryClient();
+    const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
+
+    // Act
+    renderGameSocket(4, queryClient);
+
+    // Assert
+    expect(invalidateSpy).not.toHaveBeenCalledWith({ queryKey: ["game-state", 4] });
+  });
+
   it("card-played actualiza el store a traves de game-events", async () => {
     // Arrange
     const queryClient = new QueryClient();

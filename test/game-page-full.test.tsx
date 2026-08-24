@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, act } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router-dom";
 import * as gameStateApi from "../src/api/game-state.api";
 import GamePage from "../src/pages/GamePage";
-import { useAuthStore } from "../src/store/auth.store";
 import { useGameStore } from "../src/store/game.store";
+import { useAuthStore } from "../src/store/auth.store";
 import { renderWithProviders } from "./test-utils";
 
 const socketMock = vi.hoisted(() => {
@@ -126,6 +126,30 @@ describe("GamePage (mesa completa)", () => {
 
     // Assert
     expect(await screen.findByTestId("turn-indicator")).toHaveTextContent("Tu turno");
+  });
+
+  it("actualiza el indicador de turno cuando llega un card-played de socket", async () => {
+    // Arrange
+    mockHydration({ hand: [{ color: "red", value: "9" }] });
+    renderTable();
+    await screen.findByTestId("turn-indicator");
+
+    // Act
+    act(() =>
+      useGameStore.getState().applyCardPlayed({
+        user_id: 2,
+        user: "bob",
+        card: { color: "green", value: "4" },
+        message: "ok",
+        current_player: "bob",
+        direction: 1,
+        deck_remaining: 86,
+        cards: 6,
+      })
+    );
+
+    // Assert
+    expect(screen.getByTestId("turn-indicator")).toHaveTextContent("Turno de bob");
   });
 
   it("selecciona la carta al primer toque y la juega al confirmar", async () => {

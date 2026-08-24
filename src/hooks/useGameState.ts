@@ -61,7 +61,13 @@ export const useHydrateGame = (gameId: number | string) => {
   const setUsernameById = useGameStore((s) => s.setUsernameById);
 
   useEffect(() => {
-    if (state) hydrateFromState(state);
+    if (!state) return;
+    // Guard anti-carrera: si el snapshot de /state llega DESPUES de que un
+    // evento de socket ya avanzo la partida (mas historial en vivo), se
+    // ignora para no retroceder currentPlayer/topCard (PLAN-FRONTEND §6.1).
+    const liveHistory = useGameStore.getState().turnHistory.length;
+    if (state.turn_history.length < liveHistory) return;
+    hydrateFromState(state);
   }, [state, hydrateFromState]);
 
   useEffect(() => {
