@@ -164,14 +164,15 @@ export interface GameState {
 }
 
 /**
- * Ajuste de integracion con el backend (MR en UNO-capstone):
- * GET /games/:id/players pasara de devolver [usernames] a devolver
- * [{ user_id, user }], necesario para el boton "Desafiar" y para mapear
- * userId <-> username en el historial.
+ * Ajuste de integracion con el backend (rama feature/fe-players-roster):
+ * GET /games/:id/players devuelve [{ user_id, user, is_ready }] en lugar de
+ * [usernames]. La sala de espera usa is_ready; el boton "Desafiar" usa
+ * user_id; el historial usa user_id para mapear a username.
  */
 export interface PlayerRef {
   user_id: number;
   user: string;
+  is_ready: boolean;
 }
 
 export interface PlayersResponse {
