@@ -197,4 +197,32 @@ describe("WaitingRoomPage", () => {
     await waitFor(() => expect(gamesApi.dealCards).toHaveBeenCalledWith("4"));
     expect(await screen.findByText("mesa-de-juego")).toBeInTheDocument();
   });
+
+  it("con el juego activo y ya repartido navega a la mesa (los demas no se quedan en la sala)", async () => {
+    // Arrange
+    vi.mocked(gamesApi.getGame).mockResolvedValue({ data: activeGame } as never);
+    vi.mocked(gameStateApi.getGameState).mockResolvedValue({
+      data: {
+        game_id: 4,
+        state: "active",
+        current_player: "alice",
+        direction: 1,
+        players: {
+          alice: { cards: 7, uno_called: false },
+          bob: { cards: 7, uno_called: false },
+        },
+        top_card: { color: "red", value: "7" },
+        deck_remaining: 50,
+        turn_history: [],
+        winner: null,
+        scores: null,
+      },
+    } as never);
+
+    // Act
+    renderRoom();
+
+    // Assert: la navegacion automatica lleva a la mesa
+    expect(await screen.findByText("mesa-de-juego")).toBeInTheDocument();
+  });
 });

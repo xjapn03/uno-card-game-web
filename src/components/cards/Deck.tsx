@@ -7,6 +7,7 @@ interface DeckProps {
 /**
  * Mazo: dorso + conteo restante. Solo se puede robar cuando es mi turno y no
  * tengo cartas jugables (el backend valida lo mismo; aqui es solo habilitacion).
+ * Cuando esta habilitado se muestra la etiqueta "ROBAR" como affordance.
  */
 export const Deck = ({ count, disabled, onDraw }: DeckProps) => (
   <button
@@ -23,5 +24,13 @@ export const Deck = ({ count, disabled, onDraw }: DeckProps) => (
     >
       {count}
     </span>
+    {!disabled && (
+      <span
+        data-testid="deck-draw-hint"
+        className="absolute -bottom-6 left-1/2 -translate-x-1/2 animate-pulse whitespace-nowrap rounded-full bg-uno-yellow px-2 py-0.5 text-[10px] font-black text-slate-900"
+      >
+        R O B A R
+      </span>
+    )}
   </button>
 );

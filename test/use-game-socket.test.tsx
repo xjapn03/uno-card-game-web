@@ -42,10 +42,10 @@ const socketMock = vi.hoisted(() => {
 vi.mock("../src/sockets/socket", () => ({
   getSocket: () => socketMock.socket,
   connectSocket: vi.fn(() => socketMock.socket.connect()),
-  disconnectSocket: vi.fn(),
+  resetSocket: vi.fn(),
 }));
 
-import { connectSocket, disconnectSocket } from "../src/sockets/socket";
+import { connectSocket, resetSocket } from "../src/sockets/socket";
 
 const renderGameSocket = (gameId: number | string, queryClient: QueryClient) => {
   const wrapper = ({ children }: { children?: ReactNode }) => (
@@ -163,7 +163,47 @@ describe("useGameSocket", () => {
     });
   });
 
-  it("al desmontar desconecta el socket", () => {
+  it("la accion leave emite el evento 'leave' del socket", () => {
+    // Arrange
+    const queryClient = new QueryClient();
+    const { result } = renderGameSocket(4, queryClient);
+
+    // Act
+    result.current.actions.leave();
+
+    // Assert
+    expect(socketMock.socket.emitted).toContainEqual(["leave", 4]);
+  });
+
+  it("player-left actualiza el store (quita al jugador que abandono)", () => {
+    // Arrange
+    const queryClient = new QueryClient();
+    useGameStore.getState().setMyIdentity(1, "alice");
+    useGameStore.getState().setUsernameById({ 1: "alice", 2: "bob" });
+    useGameStore.getState().setPlayers({
+      alice: { cardCount: 3, unoCalled: false },
+      bob: { cardCount: 4, unoCalled: false },
+    });
+    renderGameSocket(4, queryClient);
+
+    // Act
+    socketMock.trigger("player-left", {
+      user_id: 2,
+      user: "bob",
+      message: "User left the game successfully",
+      current_player: "alice",
+      direction: 1,
+      deck_remaining: 36,
+      cards: 3,
+    });
+
+    // Assert
+    const s = useGameStore.getState();
+    expect(s.players.bob).toBeUndefined();
+    expect(s.lastEvent).toMatchObject({ name: "player-left" });
+  });
+
+  it("al desmontar resetea el socket (sala limpia para la siguiente partida)", () => {
     // Arrange
     const queryClient = new QueryClient();
     const { unmount } = renderGameSocket(4, queryClient);
@@ -172,7 +212,7 @@ describe("useGameSocket", () => {
     unmount();
 
     // Assert
-    expect(disconnectSocket).toHaveBeenCalledTimes(1);
+    expect(resetSocket).toHaveBeenCalledTimes(1);
   });
 
   it("connect_error con token invalido limpia la sesion y redirige a login", () => {

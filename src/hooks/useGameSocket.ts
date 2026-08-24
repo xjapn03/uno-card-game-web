@@ -1,16 +1,17 @@
 import { useMemo, useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { getSocket, connectSocket, disconnectSocket } from "../sockets/socket";
+import { getSocket, connectSocket, resetSocket } from "../sockets/socket";
 import * as gameEvents from "../sockets/game-events";
 import { useAuthStore } from "../store/auth.store";
-import type { Card, DealRequest } from "../types";
+import type { Card, CardColor, DealRequest } from "../types";
 
 export interface GameSocketActions {
   deal: (options?: DealRequest) => void;
-  playCard: (card: Card) => void;
+  playCard: (card: Card, chosenColor?: CardColor) => void;
   drawCard: () => void;
   sayUno: () => void;
   challengeUno: (challengedUserId: number) => void;
+  leave: () => void;
 }
 
 /**
@@ -65,6 +66,8 @@ export const useGameSocket = (gameId: number | string) => {
     socket.on("card-drawn", gameEvents.applyCardDrawn);
     socket.on("uno-said", gameEvents.applyUnoSaid);
     socket.on("uno-challenged", gameEvents.applyUnoChallenged);
+    socket.on("player-left", gameEvents.applyPlayerLeft);
+    socket.on("hand-updated", gameEvents.applyHandUpdated);
     socket.on("error", gameEvents.onSocketError);
 
     connectSocket();
@@ -80,19 +83,27 @@ export const useGameSocket = (gameId: number | string) => {
       socket.off("card-drawn", gameEvents.applyCardDrawn);
       socket.off("uno-said", gameEvents.applyUnoSaid);
       socket.off("uno-challenged", gameEvents.applyUnoChallenged);
+      socket.off("player-left", gameEvents.applyPlayerLeft);
+      socket.off("hand-updated", gameEvents.applyHandUpdated);
       socket.off("error", gameEvents.onSocketError);
-      disconnectSocket();
+      // resetSocket (no solo disconnect) al desmontar la mesa: la proxima
+      // partida crea un socket NUEVO (conexion + join limpios) y no queda en
+      // la sala de la partida anterior (evita eventos viejos corrompiendo el
+      // store de la nueva partida).
+      resetSocket();
     };
   }, [gameId, queryClient]);
 
   const actions: GameSocketActions = useMemo(
     () => ({
       deal: (options) => getSocket().emit("deal", { gameId, options }),
-      playCard: (card) => getSocket().emit("play-card", { gameId, card }),
+      playCard: (card, chosenColor) =>
+        getSocket().emit("play-card", { gameId, card, ...(chosenColor ? { chosenColor } : {}) }),
       drawCard: () => getSocket().emit("draw-card", gameId),
       sayUno: () => getSocket().emit("say-uno", gameId),
       challengeUno: (challengedUserId) =>
         getSocket().emit("challenge-uno", { gameId, challengedUserId }),
+      leave: () => getSocket().emit("leave", gameId),
     }),
     [gameId]
   );

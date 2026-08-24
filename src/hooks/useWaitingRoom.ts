@@ -16,6 +16,20 @@ export const usePlayers = (gameId: number | string) =>
     refetchInterval: 3000,
   });
 
+/**
+ * Detecta si la partida activa ya fue REPARTIDA (existe estado en memoria).
+ * `dealt` = true cuando GET /state trae top_card (repartida); cuando no esta
+ * repartida, /state solo trae { game_id, state }. Polling solo cuando enabled.
+ */
+export const useGameDealt = (gameId: number | string, enabled: boolean) =>
+  useQuery({
+    queryKey: ["game-dealt", gameId],
+    queryFn: async () => (await gameStateApi.getGameState(gameId)).data,
+    enabled,
+    refetchInterval: enabled ? 3000 : false,
+    select: (state) => state.top_card != null,
+  });
+
 export const useSetReady = (gameId: number | string) => {
   const queryClient = useQueryClient();
 

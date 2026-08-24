@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   applyPlayerJoined,
+  applyPlayerLeft,
   applyUnoChallenged,
   applyUnoSaid,
   onSocketError,
@@ -11,6 +12,7 @@ import { useToastStore } from "../src/store/toast.store";
 describe("game-events · adaptadores al store", () => {
   beforeEach(() => {
     useGameStore.getState().reset();
+    useToastStore.getState().clearToasts();
   });
 
   it("player-joined agrega al roster y a usernameById", () => {
@@ -26,8 +28,9 @@ describe("game-events · adaptadores al store", () => {
     expect(s.players.bob).toEqual({ cardCount: 0, unoCalled: false });
   });
 
-  it("uno-said marca unoCalled del jugador", () => {
+  it("uno-said marca unoCalled del jugador y muestra un toast", () => {
     // Arrange
+    useGameStore.getState().setMyIdentity(1, "alice");
     useGameStore.getState().setPlayers({ bob: { cardCount: 1, unoCalled: false } });
 
     // Act
@@ -35,9 +38,24 @@ describe("game-events · adaptadores al store", () => {
 
     // Assert
     expect(useGameStore.getState().players.bob.unoCalled).toBe(true);
+    const toasts = useToastStore.getState().toasts;
+    expect(toasts.some((t) => t.message === "bob dijo UNO!")).toBe(true);
   });
 
-  it("uno-challenged aplica la penalidad al desafiado", () => {
+  it("uno-said muestra un toast distinto cuando soy yo quien lo dice", () => {
+    // Arrange
+    useGameStore.getState().setMyIdentity(1, "alice");
+    useGameStore.getState().setPlayers({ alice: { cardCount: 1, unoCalled: false } });
+
+    // Act
+    applyUnoSaid({ user_id: 1, user: "alice", message: "UNO said successfully" });
+
+    // Assert
+    const toasts = useToastStore.getState().toasts;
+    expect(toasts.some((t) => t.message === "Dijiste UNO!")).toBe(true);
+  });
+
+  it("uno-challenged aplica la penalidad al desafiado y muestra un toast informativo", () => {
     // Arrange
     useGameStore.getState().setUsernameById({ 1: "alice", 2: "bob" });
     useGameStore.getState().setPlayers({
@@ -61,7 +79,91 @@ describe("game-events · adaptadores al store", () => {
     // Assert
     const s = useGameStore.getState();
     expect(s.players.bob.cardCount).toBe(3);
+    expect(s.players.bob.unoCalled).toBe(false);
     expect(s.deckRemaining).toBe(36);
+    const toasts = useToastStore.getState().toasts;
+    expect(toasts.some((t) => t.message === "alice desafio a bob por no decir UNO.")).toBe(true);
+  });
+
+  it("uno-challenged avisa al desafiado que roba cartas", () => {
+    // Arrange: alice es la desafiada (challenged 1 = myUserId)
+    useGameStore.getState().setMyIdentity(1, "alice");
+    useGameStore.getState().setUsernameById({ 1: "alice", 2: "bob" });
+
+    // Act
+    applyUnoChallenged({
+      user_id: 2,
+      user: "bob",
+      message: "Challenge successful",
+      challenged: 1,
+      penalty_cards: 2,
+      current_player: "bob",
+      direction: 1,
+      deck_remaining: 36,
+      cards: 3,
+    });
+
+    // Assert
+    const toasts = useToastStore.getState().toasts;
+    expect(
+      toasts.some((t) => t.type === "error" && t.message.includes("Te desafiaron por no decir UNO"))
+    ).toBe(true);
+  });
+
+  it("player-left quita al jugador de la mesa y avisa con un toast", () => {
+    // Arrange
+    useGameStore.getState().setMyIdentity(1, "alice");
+    useGameStore.getState().setUsernameById({ 1: "alice", 2: "bob" });
+    useGameStore.getState().setPlayers({
+      alice: { cardCount: 3, unoCalled: false },
+      bob: { cardCount: 4, unoCalled: false },
+    });
+
+    // Act
+    applyPlayerLeft({
+      user_id: 2,
+      user: "bob",
+      message: "User left the game successfully",
+      current_player: "alice",
+      direction: 1,
+      deck_remaining: 36,
+      cards: 3,
+    });
+
+    // Assert
+    const s = useGameStore.getState();
+    expect(s.players.bob).toBeUndefined();
+    expect(s.usernameById[2]).toBeUndefined();
+    const toasts = useToastStore.getState().toasts;
+    expect(toasts.some((t) => t.message === "bob abandono la partida.")).toBe(true);
+  });
+
+  it("player-left con game_over marca al ganador por abandono", () => {
+    // Arrange
+    useGameStore.getState().setMyIdentity(2, "bob");
+    useGameStore.getState().setUsernameById({ 1: "alice", 2: "bob" });
+
+    // Act: alice (1) abandona; bob (2) queda solo y gana
+    applyPlayerLeft({
+      user_id: 1,
+      user: "alice",
+      message: "User left the game successfully",
+      game_over: true,
+      winner: 2,
+      score: 0,
+      current_player: "bob",
+      direction: 1,
+      deck_remaining: 36,
+      cards: 2,
+    });
+
+    // Assert
+    const s = useGameStore.getState();
+    expect(s.status).toBe("finished");
+    expect(s.winner).toBe("bob");
+    expect(s.scores).toEqual({ bob: 0 });
+    const toasts = useToastStore.getState().toasts;
+    expect(toasts.some((t) => t.message.includes("bob gano la partida"))).toBe(true);
   });
 
   it("onSocketError agrega un toast con el error del backend", () => {

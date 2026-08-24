@@ -23,6 +23,9 @@ export const getSocket = (): GameSocket => {
     socket = io(buildUrl(), {
       auth: { token: useAuthStore.getState().token },
       autoConnect: false,
+      // Websocket-first (con fallback a polling): evita el upgrade
+      // polling->websocket que puede fallar tras un reverse proxy.
+      transports: ["websocket", "polling"],
     });
   }
   return socket;

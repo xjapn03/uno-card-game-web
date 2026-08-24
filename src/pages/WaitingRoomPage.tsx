@@ -1,8 +1,10 @@
-import { useParams } from "react-router-dom";
+import { useEffect } from "react";
+import { useNavigate, useParams } from "react-router-dom";
 import { useGame } from "../hooks/useGames";
-import { usePlayers } from "../hooks/useWaitingRoom";
+import { useGameDealt, usePlayers } from "../hooks/useWaitingRoom";
 import { useAuthStore } from "../store/auth.store";
 import { Spinner } from "../components/ui/Spinner";
+import { Button } from "../components/ui/Button";
 import { PlayerRoster } from "../components/waiting/PlayerRoster";
 import { ReadyToggle } from "../components/waiting/ReadyToggle";
 import { StartButton } from "../components/waiting/StartButton";
@@ -12,19 +14,28 @@ import { DealButton } from "../components/waiting/DealButton";
 /**
  * Sala de espera de una partida:
  * - status "waiting": roster + marcarse listo + iniciar (creador) + abandonar.
- * - status "active": repartir cartas (deal) y pasar a la mesa.
+ * - status "active" sin repartir: repartir cartas (deal).
+ * - status "active" repartida: navega a la mesa (los que siguen en la sala
+ *   no se quedan esperando y no pueden re-repartir).
  * - status "finished": aviso y vuelta al lobby.
  */
 export default function WaitingRoomPage() {
   const { id } = useParams<{ id: string }>();
   const gameId = id!;
+  const navigate = useNavigate();
   const { data: game, isLoading } = useGame(gameId);
   const { data: playersData } = usePlayers(gameId);
+  const { data: dealt } = useGameDealt(gameId, game?.status === "active");
   const myUsername = useAuthStore((state) => state.user?.username);
 
   const players = playersData?.players ?? [];
   const me = players.find((player) => player.user === myUsername);
   const isCreator = Boolean(game && me && game.creatorId === me.user_id);
+
+  // Al detectar que la partida ya fue repartida, todos van a la mesa.
+  useEffect(() => {
+    if (dealt) navigate(`/games/${gameId}/table`);
+  }, [dealt, gameId, navigate]);
 
   if (isLoading || !game) {
     return <Spinner label="Cargando sala..." />;
@@ -67,12 +78,18 @@ export default function WaitingRoomPage() {
         </section>
       )}
 
-      {game.status === "active" && (
-        <section className="flex flex-col items-center gap-3 rounded-2xl bg-slate-900 p-6 ring-1 ring-slate-700">
-          <p className="text-sm text-uno-green">El juego comenzo. Reparte las cartas.</p>
-          <DealButton gameId={gameId} />
-        </section>
-      )}
+      {game.status === "active" &&
+        (dealt ? (
+          <section className="flex flex-col items-center gap-3 rounded-2xl bg-slate-900 p-6 ring-1 ring-slate-700">
+            <p className="text-sm text-uno-green">La partida comenzo. Ir a la mesa...</p>
+            <Button onClick={() => navigate(`/games/${gameId}/table`)}>Ver mesa</Button>
+          </section>
+        ) : (
+          <section className="flex flex-col items-center gap-3 rounded-2xl bg-slate-900 p-6 ring-1 ring-slate-700">
+            <p className="text-sm text-uno-green">El juego comenzo. Reparte las cartas.</p>
+            <DealButton gameId={gameId} />
+          </section>
+        ))}
 
       {game.status === "finished" && (
         <section className="rounded-2xl bg-slate-900 p-6 text-center ring-1 ring-slate-700">

@@ -161,6 +161,7 @@ export interface GameState {
   turn_history: TurnEntry[];
   winner: string | null;
   scores: Record<string, number> | null;
+  active_color: CardColor | null;
 }
 
 /**
@@ -231,6 +232,8 @@ export interface TurnInfoPayload {
   direction: 1 | -1;
   deck_remaining: number;
   cards: number;
+  /** Color activo tras un comodin (lo define el backend). */
+  active_color?: CardColor | null;
 }
 
 export interface CardsDealtPayload extends TurnInfoPayload {
@@ -248,6 +251,8 @@ export interface CardPlayedPayload extends TurnInfoPayload {
   game_over?: boolean;
   winner?: number;
   score?: number;
+  /** Penalidad draw2/wild4: jugador afectado (robo de cartas) + su conteo. */
+  penalty?: { user_id: number; card_count: number };
 }
 
 export interface CardDrawnPayload extends TurnInfoPayload {
@@ -271,9 +276,28 @@ export interface UnoChallengedPayload extends TurnInfoPayload {
   penalty_cards: number;
 }
 
+/**
+ * Evento de abandono de partida. Si quedaron <2 jugadores, el payload trae
+ * game_over + winner (el ultimo que quedo gana) para que la mesa lo refleje.
+ */
+export interface PlayerLeftPayload extends TurnInfoPayload {
+  user_id: number;
+  user: string;
+  message: string;
+  game_over?: boolean;
+  winner?: number;
+  score?: number;
+}
+
 export interface SocketErrorPayload {
   statusCode: number;
   errors: string[];
+}
+
+/** Evento PRIVADO: la mano real del jugador afectado tras una penalidad. */
+export interface HandUpdatedPayload {
+  game_id: number | string;
+  hand: Card[];
 }
 
 /**
@@ -285,7 +309,8 @@ export type GameSocketEvent =
   | { name: "card-played"; payload: CardPlayedPayload }
   | { name: "card-drawn"; payload: CardDrawnPayload }
   | { name: "uno-said"; payload: UnoSaidPayload }
-  | { name: "uno-challenged"; payload: UnoChallengedPayload };
+  | { name: "uno-challenged"; payload: UnoChallengedPayload }
+  | { name: "player-left"; payload: PlayerLeftPayload };
 
 export interface ServerToClientEvents {
   joined: (payload: JoinedPayload) => void;
@@ -295,14 +320,17 @@ export interface ServerToClientEvents {
   "card-drawn": (payload: CardDrawnPayload) => void;
   "uno-said": (payload: UnoSaidPayload) => void;
   "uno-challenged": (payload: UnoChallengedPayload) => void;
+  "player-left": (payload: PlayerLeftPayload) => void;
+  "hand-updated": (payload: HandUpdatedPayload) => void;
   error: (payload: SocketErrorPayload) => void;
 }
 
 export interface ClientToServerEvents {
   join: (gameId: number | string) => void;
   deal: (payload: { gameId: number | string; options?: DealRequest }) => void;
-  "play-card": (payload: { gameId: number | string; card: Card }) => void;
+  "play-card": (payload: { gameId: number | string; card: Card; chosenColor?: CardColor }) => void;
   "draw-card": (gameId: number | string) => void;
   "say-uno": (gameId: number | string) => void;
   "challenge-uno": (payload: ChallengeUnoRequest & { gameId: number | string }) => void;
+  leave: (gameId: number | string) => void;
 }
