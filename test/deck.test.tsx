@@ -38,4 +38,20 @@ describe("Deck", () => {
     // Assert
     expect(onDraw).not.toHaveBeenCalled();
   });
+
+  it("muestra la affordance R O B A R cuando esta habilitado", () => {
+    // Act
+    render(<Deck count={33} onDraw={() => {}} />);
+
+    // Assert
+    expect(screen.getByTestId("deck-draw-hint")).toBeInTheDocument();
+  });
+
+  it("oculta la affordance R O B A R cuando esta deshabilitado", () => {
+    // Act
+    render(<Deck count={33} disabled onDraw={() => {}} />);
+
+    // Assert
+    expect(screen.queryByTestId("deck-draw-hint")).not.toBeInTheDocument();
+  });
 });

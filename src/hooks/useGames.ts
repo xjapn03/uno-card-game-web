@@ -9,12 +9,17 @@ export const useGames = () =>
     queryFn: async () => (await gamesApi.listGames()).data,
   });
 
-/** Detalle de un juego por id (status, creatorId, maxPlayers). */
+/**
+ * Detalle de un juego por id (status, creatorId, maxPlayers).
+ * Polling 3s: la sala de espera necesita ver en tiempo real el cambio
+ * waiting -> active cuando otro jugador inicia (sin esperar un reload).
+ */
 export const useGame = (gameId: number | string | undefined) =>
   useQuery({
     queryKey: ["game", gameId],
     queryFn: async () => (await gamesApi.getGame(gameId!)).data,
     enabled: Boolean(gameId),
+    refetchInterval: 3000,
   });
 
 /** Crea una partida; al terminar invalida la lista del lobby. */
