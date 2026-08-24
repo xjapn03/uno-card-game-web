@@ -32,9 +32,15 @@ body {
   overscroll-behavior: none;
 }
 
-/* Area segura inferior para la mano en mobile (safe-area-inset-bottom). */
+/* Area segura (notches iOS/Android): inferior para la mano, laterales para
+ * los bordes del contenido (PLAN-FRONTEND §9.3). */
 .pb-safe {
   padding-bottom: max(env(safe-area-inset-bottom), 1rem);
+}
+
+.px-safe {
+  padding-left: max(env(safe-area-inset-left), 1rem);
+  padding-right: max(env(safe-area-inset-right), 1rem);
 }
 
 /* Respeta prefers-reduced-motion a nivel global; las timelines GSAP

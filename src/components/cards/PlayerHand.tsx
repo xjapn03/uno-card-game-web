@@ -32,7 +32,7 @@ export const PlayerHand = ({
   return (
     <div
       data-testid="player-hand"
-      className={`flex gap-2 overflow-x-auto px-3 pb-3 ${
+      className={`flex gap-2 overflow-x-auto px-safe pb-3 ${
         tier === "wide" ? "justify-center" : ""
       }`}
     >
