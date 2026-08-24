@@ -276,6 +276,17 @@ export interface SocketErrorPayload {
   errors: string[];
 }
 
+/**
+ * Ultimo evento de socket aplicado al store (para disparar animaciones de la
+ * mesa: cada reducer lo registra y el hook de animaciones reacciona).
+ */
+export type GameSocketEvent =
+  | { name: "player-joined"; payload: PlayerJoinedPayload }
+  | { name: "card-played"; payload: CardPlayedPayload }
+  | { name: "card-drawn"; payload: CardDrawnPayload }
+  | { name: "uno-said"; payload: UnoSaidPayload }
+  | { name: "uno-challenged"; payload: UnoChallengedPayload };
+
 export interface ServerToClientEvents {
   joined: (payload: JoinedPayload) => void;
   "player-joined": (payload: PlayerJoinedPayload) => void;

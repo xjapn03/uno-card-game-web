@@ -275,6 +275,81 @@ describe("game.store · reducers de eventos de socket", () => {
     });
   });
 
+  describe("lastEvent (disparador de animaciones)", () => {
+    it("applyCardPlayed registra el evento card-played", () => {
+      // Arrange
+      seedStore();
+      const payload: CardPlayedPayload = {
+        user_id: 1,
+        user: "alice",
+        card: { color: "red", value: "3" },
+        message: "Card played successfully",
+        current_player: "bob",
+        direction: 1,
+        deck_remaining: 39,
+        cards: 2,
+      };
+
+      // Act
+      useGameStore.getState().applyCardPlayed(payload);
+
+      // Assert
+      expect(useGameStore.getState().lastEvent).toMatchObject({ name: "card-played" });
+    });
+
+    it("applyCardDrawn registra el evento card-drawn", () => {
+      // Arrange
+      seedStore();
+
+      // Act
+      useGameStore.getState().applyCardDrawn({
+        user_id: 1,
+        user: "alice",
+        message: "Card drawn successfully",
+        card: { color: "green", value: "5" },
+        current_player: "bob",
+        direction: 1,
+        deck_remaining: 39,
+        cards: 4,
+      });
+
+      // Assert
+      expect(useGameStore.getState().lastEvent).toMatchObject({ name: "card-drawn" });
+    });
+
+    it("applyUnoSaid registra el evento uno-said", () => {
+      // Arrange
+      seedStore();
+
+      // Act
+      useGameStore.getState().applyUnoSaid({ user_id: 2, user: "bob", message: "ok" });
+
+      // Assert
+      expect(useGameStore.getState().lastEvent).toMatchObject({ name: "uno-said" });
+    });
+
+    it("applyUnoChallenged registra el evento uno-challenged", () => {
+      // Arrange
+      seedStore();
+
+      // Act
+      useGameStore.getState().applyUnoChallenged({
+        user_id: 1,
+        user: "alice",
+        message: "Challenge successful",
+        challenged: 2,
+        penalty_cards: 2,
+        current_player: "bob",
+        direction: 1,
+        deck_remaining: 36,
+        cards: 7,
+      });
+
+      // Assert
+      expect(useGameStore.getState().lastEvent).toMatchObject({ name: "uno-challenged" });
+    });
+  });
+
   describe("applyUnoSaid / applyUnoChallenged", () => {
     it("marca unoCalled del jugador que dijo UNO", () => {
       // Arrange

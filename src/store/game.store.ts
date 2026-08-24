@@ -4,6 +4,7 @@ import type {
   CardColor,
   CardDrawnPayload,
   CardPlayedPayload,
+  GameSocketEvent,
   GameState as GameStateResponse,
   GameStatus,
   PlayerJoinedPayload,
@@ -51,6 +52,11 @@ interface GameStoreState {
    * se conserva con el broadcast; el comodin de un rival deja null.
    */
   activeColor: CardColor | null;
+  /**
+   * Ultimo evento de socket aplicado. Lo registran los reducers applyX y lo
+   * consume el hook de animaciones de la mesa (feature/fe-gsap-animations).
+   */
+  lastEvent: GameSocketEvent | null;
 
   // Setters base
   setGameId: (gameId: number) => void;
@@ -94,6 +100,7 @@ const initialState = {
   winner: null as string | null,
   scores: null as Record<string, number> | null,
   activeColor: null as CardColor | null,
+  lastEvent: null as GameSocketEvent | null,
 };
 
 /** Quita la PRIMERA copia de una carta (color+value) de la mano. */
@@ -147,6 +154,7 @@ export const useGameStore = create<GameStoreState>()((set) => ({
         ...state.players,
         [user]: state.players[user] ?? { cardCount: 0, unoCalled: false },
       },
+      lastEvent: { name: "player-joined", payload: { user_id, user } },
     })),
 
   applyCardPlayed: (payload) =>
@@ -191,6 +199,7 @@ export const useGameStore = create<GameStoreState>()((set) => ({
               ? { [winnerName]: payload.score }
               : state.scores,
           activeColor,
+          lastEvent: { name: "card-played", payload },
           myHand: isMine
             ? removeFirst(state.myHand, payload.card)
             : state.myHand,
@@ -205,6 +214,7 @@ export const useGameStore = create<GameStoreState>()((set) => ({
         players: nextPlayers,
         turnHistory: [...state.turnHistory, entry],
         activeColor,
+        lastEvent: { name: "card-played", payload },
         myHand: isMine ? removeFirst(state.myHand, payload.card) : state.myHand,
       };
     }),
@@ -222,15 +232,17 @@ export const useGameStore = create<GameStoreState>()((set) => ({
           },
         },
         myHand: isMine ? [...state.myHand, payload.card] : state.myHand,
+        lastEvent: { name: "card-drawn", payload },
       };
     }),
 
-  applyUnoSaid: ({ user }) =>
+  applyUnoSaid: (payload) =>
     set((state) => ({
       players: {
         ...state.players,
-        [user]: { ...(state.players[user] ?? { cardCount: 0 }), unoCalled: true },
+        [payload.user]: { ...(state.players[payload.user] ?? { cardCount: 0 }), unoCalled: true },
       },
+      lastEvent: { name: "uno-said", payload },
     })),
 
   applyUnoChallenged: (payload) =>
@@ -246,6 +258,7 @@ export const useGameStore = create<GameStoreState>()((set) => ({
             cardCount: payload.cards,
           },
         },
+        lastEvent: { name: "uno-challenged", payload },
       };
     }),
 }));
