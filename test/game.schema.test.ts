@@ -13,16 +13,12 @@ describe("createGameSchema (mismas reglas que el backend)", () => {
     expect(result.success).toBe(true);
   });
 
-  it("acepta maxPlayers como string numerico (input de formulario)", () => {
+  it("rechaza maxPlayers no numerico (NaN)", () => {
     // Arrange
-    const data = { title: "Partida", maxPlayers: "4" };
-
-    // Act
-    const result = createGameSchema.safeParse(data);
+    const result = createGameSchema.safeParse({ title: "Partida", maxPlayers: Number.NaN });
 
     // Assert
-    expect(result.success).toBe(true);
-    if (result.success) expect(result.data.maxPlayers).toBe(4);
+    expect(result.success).toBe(false);
   });
 
   it("rechaza un titulo vacio", () => {

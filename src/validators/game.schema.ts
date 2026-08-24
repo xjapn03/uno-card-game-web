@@ -7,7 +7,7 @@ import { z } from "zod";
  */
 export const createGameSchema = z.object({
   title: z.string().trim().min(1, "El titulo es obligatorio."),
-  maxPlayers: z.coerce
+  maxPlayers: z
     .number()
     .int("El numero maximo de jugadores debe ser un entero mayor o igual a 2.")
     .min(2, "El numero maximo de jugadores debe ser un entero mayor o igual a 2."),
