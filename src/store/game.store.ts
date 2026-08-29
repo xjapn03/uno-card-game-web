@@ -299,7 +299,9 @@ export const useGameStore = create<GameStoreState>()((set) => ({
       const usernameById = { ...state.usernameById };
       delete usernameById[payload.user_id];
 
-      // Si quedo <2 jugadores, el ultimo que quedo gano y la partida termino.
+      // Si quedo <2 jugadores, el backend marca game_over: true. Desde H31 el
+      // abandono NO deja ganador (winner ausente): la partida termina y el
+      // leaderboard no se contamina con victorias de 0 puntos.
       if (payload.game_over) {
         const winnerName =
           payload.winner != null

@@ -138,20 +138,20 @@ describe("game-events · adaptadores al store", () => {
     expect(toasts.some((t) => t.message === "bob abandono la partida.")).toBe(true);
   });
 
-  it("player-left con game_over marca al ganador por abandono", () => {
+  it("player-left con game_over y sin ganador marca el fin de partida (H31)", () => {
     // Arrange
     useGameStore.getState().setMyIdentity(2, "bob");
     useGameStore.getState().setUsernameById({ 1: "alice", 2: "bob" });
 
-    // Act: alice (1) abandona; bob (2) queda solo y gana
+    // Act: alice (1) abandona; bob (2) queda solo. H31 revisado: el backend
+    // termina la partida SIN ganador (un abandono no es una victoria, no hay
+    // manos rivales que sumar) — el payload no trae winner ni score.
     applyPlayerLeft({
       user_id: 1,
       user: "alice",
       message: "User left the game successfully",
       game_over: true,
-      winner: 2,
-      score: 0,
-      current_player: "bob",
+      current_player: null,
       direction: 1,
       deck_remaining: 36,
       cards: 2,
@@ -160,10 +160,11 @@ describe("game-events · adaptadores al store", () => {
     // Assert
     const s = useGameStore.getState();
     expect(s.status).toBe("finished");
-    expect(s.winner).toBe("bob");
-    expect(s.scores).toEqual({ bob: 0 });
+    expect(s.winner).toBeNull();
+    expect(s.scores).toBeNull();
     const toasts = useToastStore.getState().toasts;
-    expect(toasts.some((t) => t.message.includes("bob gano la partida"))).toBe(true);
+    expect(toasts.some((t) => t.message === "alice abandono la partida.")).toBe(true);
+    expect(toasts.some((t) => t.message.includes("gano la partida"))).toBe(false);
   });
 
   it("onSocketError agrega un toast con el error del backend", () => {

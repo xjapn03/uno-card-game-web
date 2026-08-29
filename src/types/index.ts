@@ -282,7 +282,8 @@ export interface UnoChallengedPayload extends TurnInfoPayload {
 
 /**
  * Evento de abandono de partida. Si quedaron <2 jugadores, el payload trae
- * game_over + winner (el ultimo que quedo gana) para que la mesa lo refleje.
+ * game_over: true. Desde H31 un abandono NO deja ganador (winner ausente):
+ * la partida simplemente termina sin score.
  */
 export interface PlayerLeftPayload extends TurnInfoPayload {
   user_id: number;
