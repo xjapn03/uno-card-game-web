@@ -325,6 +325,9 @@ describe("game.store · reducers de eventos de socket", () => {
       seedStore();
 
       // Act
+      // Contrato backend (game.socket.js): penalty.card_count = cartas robadas
+      // de penalidad (2 para draw2), NO el total del afectado. El store SUMA
+      // ese valor al conteo local previo (bob 5 del seed + 2 = 7).
       useGameStore.getState().applyCardPlayed({
         user_id: 1,
         user: "alice",
@@ -335,7 +338,7 @@ describe("game.store · reducers de eventos de socket", () => {
         deck_remaining: 38,
         cards: 2,
         active_color: "red",
-        penalty: { user_id: 2, card_count: 7 },
+        penalty: { user_id: 2, card_count: 2 },
       });
 
       // Assert
@@ -491,6 +494,8 @@ describe("game.store · reducers de eventos de socket", () => {
       });
 
       // Act
+      // Contrato backend: card_count = cartas de penalidad robadas (2 para
+      // draw2); el store suma al conteo local (bob 1 + 2 = 3).
       useGameStore.getState().applyCardPlayed({
         user_id: 1,
         user: "alice",
@@ -501,7 +506,7 @@ describe("game.store · reducers de eventos de socket", () => {
         deck_remaining: 37,
         cards: 1,
         active_color: "red",
-        penalty: { user_id: 2, card_count: 3 },
+        penalty: { user_id: 2, card_count: 2 },
       });
 
       // Assert

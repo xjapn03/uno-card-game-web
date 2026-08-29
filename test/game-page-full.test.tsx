@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { screen, waitFor, act } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router-dom";
@@ -101,6 +101,11 @@ describe("GamePage (mesa completa)", () => {
     vi.clearAllMocks();
     useGameStore.getState().reset();
     useAuthStore.getState().setSession("token", { username: "alice", email: "a@b.c" });
+  });
+
+  afterEach(() => {
+    // Restaura spies de window (p. ej. window.confirm) entre tests.
+    vi.restoreAllMocks();
   });
 
   it("hidrata y muestra mano, mazo, descarte y oponentes", async () => {
@@ -305,7 +310,8 @@ describe("GamePage (mesa completa)", () => {
   });
 
   it("Abandonar emite leave y vuelve al lobby (menu principal)", async () => {
-    // Arrange
+    // Arrange: GamePage pide confirmacion nativa; se acepta.
+    vi.spyOn(window, "confirm").mockReturnValue(true);
     const user = userEvent.setup();
     mockHydration({ hand: [{ color: "red", value: "9" }] });
 

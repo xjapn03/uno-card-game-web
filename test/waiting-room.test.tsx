@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AxiosError } from "axios";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -64,6 +64,11 @@ describe("WaitingRoomPage", () => {
     useAuthStore.getState().setSession("token", { username: "alice", email: "a@b.c" });
     vi.mocked(gamesApi.getGame).mockResolvedValue({ data: waitingGame } as never);
     vi.mocked(gameStateApi.getPlayers).mockResolvedValue({ data: { game_id: 4, players: roster } } as never);
+  });
+
+  afterEach(() => {
+    // Restaura spies de window (p. ej. window.confirm) entre tests.
+    vi.restoreAllMocks();
   });
 
   it("muestra el roster con el estado de listo de cada jugador", async () => {
@@ -164,7 +169,8 @@ describe("WaitingRoomPage", () => {
   });
 
   it("abandonar llama a leave y navega al lobby", async () => {
-    // Arrange
+    // Arrange: LeaveButton pide confirmacion nativa; se acepta.
+    vi.spyOn(window, "confirm").mockReturnValue(true);
     const user = userEvent.setup();
     vi.mocked(gamesApi.leaveGame).mockResolvedValue({
       data: { message: "User left the game successfully" },
