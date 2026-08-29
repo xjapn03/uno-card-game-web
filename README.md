@@ -103,6 +103,18 @@ npm run dev
 | `VITE_API_URL` | `http://localhost:3000/api` | Base del backend REST |
 | `VITE_SOCKET_URL` | `http://localhost:3000` | Base del backend WebSocket |
 
+> **H57 — build-time, no runtime:** las variables `VITE_*` se inyectan en el
+> bundle de produccion (Vite). Cambiar la URL del backend (p. ej. la IP de la
+> demo) exige REBUILD, no basta con editar el `.env` del contenedor. En
+> Docker el default es relativo (`/api` y mismo origen via nginx), asi que el
+> build no lleva IPs fijas.
+
+> **H58 — sesion JWT (limitacion conocida):** el token vive 1h y se guarda en
+> localStorage. REST expira con 401 (el interceptor recarga a /login), pero el
+> socket NO revalida el token por evento: la conexion sigue viva tras expirar
+> el JWT hasta la proxima reconexion. Aceptable para el capstone; una sesion
+> mas estricta usaria cookies httpOnly + refresh token.
+
 ## Comandos
 
 | Comando | Descripcion |
@@ -123,8 +135,11 @@ npx playwright test
 
 Flujo cubierto (`e2e/full-game.spec.ts`): 3 jugadores se registran, crean una
 partida, se unen, se marcan listos, inician, reparten y juegan por socket en
-ambos sentidos. Se usan 3 jugadores a proposito: con 2, un Skip/Reverse/Draw
-Two devuelve el turno al mismo jugador y el test no puede asumir que avanza.
+ambos sentidos (H50: 3 rondas, cubriendo comodines y penalidades cuando
+aparecen). Ademas: toggle de "listo" (H35) y abandono con modal propio desde
+la sala y desde la mesa (H36). Se usan 3 jugadores a proposito: con 2, un
+Skip/Reverse/Draw Two devuelve el turno al mismo jugador y el test no puede
+asumir que avanza.
 
 ---
 
