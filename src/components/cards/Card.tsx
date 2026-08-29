@@ -30,6 +30,16 @@ const textClasses: Record<CardColor, string> = {
   wild: "text-white",
 };
 
+// H41: nombre del color en espanol para el aria-label (la carta no puede
+// depender solo del color visual: lectores de pantalla y daltonicos).
+const colorNames: Record<CardColor, string> = {
+  red: "rojo",
+  yellow: "amarillo",
+  green: "verde",
+  blue: "azul",
+  wild: "comodin",
+};
+
 /**
  * Carta UNO. `faceDown` (o sin `card`) dibuja el dorso. `playable`/`dimmed`
  * dan feedback visual (la autoridad de la jugada sigue siendo el backend).
@@ -65,6 +75,7 @@ export const Card = ({
       onClick={onClick}
       disabled={!onClick}
       style={style}
+      aria-label={`${label} ${colorNames[card.color]}`}
       className={`relative flex h-28 w-20 shrink-0 items-center justify-center rounded-xl border-b-4 p-1.5 transition-transform ${colorClasses[card.color]} ${textClasses[card.color]} ${
         dimmed ? "opacity-40" : ""
       } ${playable ? "ring-2 ring-white" : ""} ${

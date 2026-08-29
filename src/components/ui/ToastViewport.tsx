@@ -14,6 +14,14 @@ const styleByType: Record<Toast["type"], { classes: string; Icon: typeof Info }>
   info: { classes: "bg-slate-800 text-slate-100 ring-1 ring-slate-600", Icon: Info },
 };
 
+// H39: los errores se anuncian como "alert" (assertivo, los lectores de
+// pantalla lo leen de inmediato); el resto como "status" (polite).
+const roleByType: Record<Toast["type"], "alert" | "status"> = {
+  error: "alert",
+  success: "status",
+  info: "status",
+};
+
 const ToastItem = ({ toast, onClose }: { toast: Toast; onClose: () => void }) => {
   const { classes, Icon } = styleByType[toast.type];
 
@@ -24,7 +32,7 @@ const ToastItem = ({ toast, onClose }: { toast: Toast; onClose: () => void }) =>
 
   return (
     <div
-      role="status"
+      role={roleByType[toast.type]}
       className={`flex w-full max-w-sm items-start gap-2 rounded-xl px-4 py-3 shadow-lg ${classes}`}
     >
       <Icon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />

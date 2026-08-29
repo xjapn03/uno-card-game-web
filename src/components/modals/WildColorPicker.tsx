@@ -1,3 +1,4 @@
+import { useId } from "react";
 import type { CardColor } from "../../types";
 import { Modal } from "./Modal";
 
@@ -21,20 +22,27 @@ const colorClasses: Record<CardColor, string> = {
  * backend no lo persiste (ver card-play.validator.js) y la carta que se emite
  * es la wild real de la mano.
  */
-export const WildColorPicker = ({ onConfirm, onCancel }: WildColorPickerProps) => (
-  <Modal onClose={onCancel}>
-    <h2 className="mb-4 text-lg font-bold text-white">Elige un color</h2>
-    <div className="grid grid-cols-4 gap-3">
-      {COLORS.map((color) => (
-        <button
-          key={color}
-          type="button"
-          data-testid={`color-${color}`}
-          onClick={() => onConfirm(color)}
-          aria-label={`Color ${color}`}
-          className={`h-16 rounded-xl ${colorClasses[color]} ring-1 ring-white/30 transition-transform active:scale-95`}
-        />
-      ))}
-    </div>
-  </Modal>
-);
+export const WildColorPicker = ({ onConfirm, onCancel }: WildColorPickerProps) => {
+  // H40: el titulo enlazado al dialogo (aria-labelledby).
+  const titleId = useId();
+
+  return (
+    <Modal onClose={onCancel} labelledBy={titleId}>
+      <h2 id={titleId} className="mb-4 text-lg font-bold text-white">
+        Elige un color
+      </h2>
+      <div className="grid grid-cols-4 gap-3">
+        {COLORS.map((color) => (
+          <button
+            key={color}
+            type="button"
+            data-testid={`color-${color}`}
+            onClick={() => onConfirm(color)}
+            aria-label={`Color ${color}`}
+            className={`h-16 rounded-xl ${colorClasses[color]} ring-1 ring-white/30 transition-transform active:scale-95`}
+          />
+        ))}
+      </div>
+    </Modal>
+  );
+};

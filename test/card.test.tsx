@@ -58,4 +58,12 @@ describe("Card", () => {
     // Assert
     expect(onClick).toHaveBeenCalledTimes(1);
   });
+
+  it("incluye el color en el nombre accesible (H41)", () => {
+    // Act
+    render(<Card card={{ color: "red", value: "7" }} />);
+
+    // Assert: "7 rojo" para lectores de pantalla y daltonicos (no solo color).
+    expect(screen.getByTestId("card-red-7")).toHaveAccessibleName("7 rojo");
+  });
 });
