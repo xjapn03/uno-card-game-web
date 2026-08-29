@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { trackUser } from "./tracked-users";
 
 /** Nombre de usuario/email unico por corrida (evita choques con el seed). */
 export const uniqueName = (base: string) =>
@@ -17,6 +18,9 @@ export async function registerUser(
   await page.getByLabel("Contrasena").fill(password);
   await page.getByRole("button", { name: "Registrarme" }).click();
   await expect(page.getByRole("heading", { name: "Sala de partidas" })).toBeVisible();
+  // La suite debe dejar la BD como la encontro: el usuario creado se rastrea
+  // y el globalTeardown lo borra (con sus partidas/scores) al terminar.
+  trackUser(username);
 }
 
 /** Crea una partida y devuelve el gameId. */
