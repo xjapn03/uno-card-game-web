@@ -157,9 +157,10 @@ export default function GamePage() {
           <TurnIndicator currentPlayer={currentPlayer} isMyTurn={isMyTurn} direction={direction} />
           <Button
             variant="ghost"
-            onClick={() => {
+            onClick={async () => {
               if (window.confirm("¿Estás seguro de que quieres abandonar la partida?")) {
-                actions.leave();
+                // H33: se espera el ACK del servidor antes de navegar.
+                await actions.leave();
                 navigate("/");
               }
             }}

@@ -11,7 +11,12 @@ export interface GameSocketActions {
   drawCard: () => void;
   sayUno: () => void;
   challengeUno: (challengedUserId: number) => void;
-  leave: () => void;
+  /**
+   * Abandona la partida. Resuelve cuando el servidor CONFIRMA el leave (ACK)
+   * o tras un timeout de seguridad (3s): asi la navegacion no pierde el
+   * paquete al desmontar la mesa (H33).
+   */
+  leave: () => Promise<void>;
 }
 
 /**
@@ -103,7 +108,22 @@ export const useGameSocket = (gameId: number | string) => {
       sayUno: () => getSocket().emit("say-uno", gameId),
       challengeUno: (challengedUserId) =>
         getSocket().emit("challenge-uno", { gameId, challengedUserId }),
-      leave: () => getSocket().emit("leave", gameId),
+      leave: () =>
+        // H33: el ACK del servidor confirma que el abandono se proceso antes
+        // de navegar (el paquete no debe perderse al desmontar la mesa). Un
+        // timeout de seguridad evita colgar la navegacion si la red esta caida.
+        new Promise<void>((resolve) => {
+          const socket = getSocket();
+          let settled = false;
+          const finish = () => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            resolve();
+          };
+          const timer = setTimeout(finish, 3000);
+          socket.emit("leave", gameId, finish);
+        }),
     }),
     [gameId]
   );

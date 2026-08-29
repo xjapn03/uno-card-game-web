@@ -21,6 +21,11 @@ const socketMock = vi.hoisted(() => {
     },
     emit: (event: string, ...args: unknown[]) => {
       socket.emitted.push([event, ...args]);
+      // Simula el servidor: si el emisor paso un callback ACK, se invoca.
+      const maybeAck = args[args.length - 1];
+      if (typeof maybeAck === "function") {
+        (maybeAck as (...a: unknown[]) => void)({ success: true });
+      }
       return socket;
     },
     connect: () => {
@@ -163,16 +168,19 @@ describe("useGameSocket", () => {
     });
   });
 
-  it("la accion leave emite el evento 'leave' del socket", () => {
+  it("la accion leave emite 'leave' con ACK y resuelve la Promise (H33)", async () => {
     // Arrange
     const queryClient = new QueryClient();
     const { result } = renderGameSocket(4, queryClient);
 
     // Act
-    result.current.actions.leave();
+    await result.current.actions.leave();
 
-    // Assert
-    expect(socketMock.socket.emitted).toContainEqual(["leave", 4]);
+    // Assert: el evento lleva el gameId y un callback ACK como ultimo arg.
+    const leaveCall = socketMock.socket.emitted.find(([event]) => event === "leave");
+    expect(leaveCall).toBeDefined();
+    expect(leaveCall?.[1]).toBe(4);
+    expect(typeof leaveCall?.[2]).toBe("function");
   });
 
   it("player-left actualiza el store (quita al jugador que abandono)", () => {

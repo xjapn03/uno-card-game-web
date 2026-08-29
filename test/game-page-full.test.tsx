@@ -19,6 +19,11 @@ const socketMock = vi.hoisted(() => {
     off: () => socket,
     emit: (event: string, ...args: unknown[]) => {
       socket.emitted.push([event, ...args]);
+      // Simula el servidor: si el emisor paso un callback ACK, se invoca.
+      const maybeAck = args[args.length - 1];
+      if (typeof maybeAck === "function") {
+        (maybeAck as (...a: unknown[]) => void)({ success: true });
+      }
       return socket;
     },
     connect: () => {
@@ -320,8 +325,11 @@ describe("GamePage (mesa completa)", () => {
     await screen.findByTestId("card-red-9");
     await user.click(screen.getByRole("button", { name: "Abandonar" }));
 
-    // Assert: emite leave y navega al lobby
-    expect(socketMock.socket.emitted).toContainEqual(["leave", "4"]);
+    // Assert: emite leave con gameId + ACK y navega al lobby tras el ACK.
+    const leaveCall = socketMock.socket.emitted.find(([event]) => event === "leave");
+    expect(leaveCall).toBeDefined();
+    expect(leaveCall?.[1]).toBe("4");
+    expect(typeof leaveCall?.[2]).toBe("function");
     expect(await screen.findByText("lobby")).toBeInTheDocument();
   });
 });

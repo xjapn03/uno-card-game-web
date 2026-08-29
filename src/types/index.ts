@@ -336,5 +336,8 @@ export interface ClientToServerEvents {
   "draw-card": (gameId: number | string) => void;
   "say-uno": (gameId: number | string) => void;
   "challenge-uno": (payload: ChallengeUnoRequest & { gameId: number | string }) => void;
-  leave: (gameId: number | string) => void;
+  leave: (
+    gameId: number | string,
+    ack?: (result: { success: boolean; statusCode?: number; errors?: string[] }) => void
+  ) => void;
 }
