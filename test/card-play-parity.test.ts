@@ -4,7 +4,6 @@ import type { Card, CardColor } from "../src/types";
 
 let serverRule: any;
 try {
-  // @ts-expect-error: el backend es JS puro sin .d.ts
   const serverPath = "../../UNO-capstone/src/validators/card-play.validator.js";
   const mod = await import(/* @vite-ignore */ serverPath);
   serverRule = mod.isCardPlayable;
