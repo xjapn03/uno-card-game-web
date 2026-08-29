@@ -5,28 +5,30 @@ import * as gameStateApi from "../api/game-state.api";
 /**
  * Hooks de la sala de espera.
  *
- * usePlayers hace polling (refetchInterval 3s) mientras la sala esta montada;
+ * usePlayers hace polling (refetchInterval 5s) mientras la sala esta montada;
  * se desactiva al desmontar. El polling es temporal: el feature
  * fe-socket-integration lo reemplazara por eventos de socket en la mesa.
+ * H6: intervalo 5s (antes 3s) — 3 queries a 3s eran ~1 req/s por cliente.
  */
 export const usePlayers = (gameId: number | string) =>
   useQuery({
     queryKey: ["players", gameId],
     queryFn: async () => (await gameStateApi.getPlayers(gameId)).data,
-    refetchInterval: 3000,
+    refetchInterval: 5_000,
   });
 
 /**
  * Detecta si la partida activa ya fue REPARTIDA (existe estado en memoria).
  * `dealt` = true cuando GET /state trae top_card (repartida); cuando no esta
  * repartida, /state solo trae { game_id, state }. Polling solo cuando enabled.
+ * H6: intervalo 5s (antes 3s).
  */
 export const useGameDealt = (gameId: number | string, enabled: boolean) =>
   useQuery({
     queryKey: ["game-dealt", gameId],
     queryFn: async () => (await gameStateApi.getGameState(gameId)).data,
     enabled,
-    refetchInterval: enabled ? 3000 : false,
+    refetchInterval: enabled ? 5_000 : false,
     select: (state) => state.top_card != null,
   });
 
