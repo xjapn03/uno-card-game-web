@@ -60,7 +60,14 @@ export default function GamePage() {
   const [pendingWild, setPendingWild] = useState<Card | null>(null);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [isUnoCalling, setIsUnoCalling] = useState(false);
+  const actionGuard = useTapGuard();
   const drawGuard = useTapGuard();
+
+  // Reset isUnoCalling if hand length changes or uno is confirmed
+  useEffect(() => {
+    setIsUnoCalling(false);
+  }, [myHand.length, myUsername, players]);
 
   // Al cambiar la mano (jugada/robo confirmados) se limpia la seleccion.
   const myHandLength = useGameStore((state) => state.myHand.length);
@@ -138,6 +145,15 @@ export default function GamePage() {
           {isConnected ? "Conectado" : "Reconectando..."}
         </div>
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setHistoryOpen((open) => !open)}
+            aria-expanded={historyOpen}
+            title="Historial"
+            className="flex items-center justify-center rounded-full bg-slate-900 p-2 text-slate-300 ring-1 ring-slate-700 transition-colors hover:bg-slate-800"
+          >
+            <History className="size-4" aria-hidden="true" />
+          </button>
           <TurnIndicator currentPlayer={currentPlayer} isMyTurn={isMyTurn} direction={direction} />
           <Button
             variant="ghost"
@@ -181,7 +197,7 @@ export default function GamePage() {
               userIdByUsername[name] !== undefined && (
                 <button
                   type="button"
-                  onClick={() => actions.challengeUno(userIdByUsername[name]!)}
+                  onClick={() => actionGuard(() => actions.challengeUno(userIdByUsername[name]!))}
                   className="min-h-9 rounded-full bg-uno-red/20 px-3 py-1 text-xs font-semibold text-uno-red transition-colors hover:bg-uno-red/30"
                 >
                   Desafiar
@@ -221,11 +237,15 @@ export default function GamePage() {
         </div>
       </section>
 
-      {myHand.length === 1 && status === "active" && (
+      {myHand.length === 1 && status === "active" && !players[myUsername!]?.unoCalled && (
         <Button
           variant="danger"
-          onClick={() => actions.sayUno()}
-          className="fixed bottom-40 left-1/2 z-30 -translate-x-1/2 animate-pulse text-lg shadow-lg shadow-slate-950/60"
+          disabled={isUnoCalling}
+          onClick={() => {
+            setIsUnoCalling(true);
+            actions.sayUno();
+          }}
+          className="fixed bottom-40 left-1/2 z-30 -translate-x-1/2 animate-pulse text-lg shadow-lg shadow-slate-950/60 disabled:animate-none disabled:opacity-50"
         >
           UNO!
         </Button>
@@ -240,15 +260,7 @@ export default function GamePage() {
         </Button>
       )}
 
-      <button
-        type="button"
-        onClick={() => setHistoryOpen((open) => !open)}
-        aria-expanded={historyOpen}
-        className="fixed bottom-24 left-4 z-30 flex min-h-11 items-center gap-2 rounded-full bg-slate-900 px-4 text-sm font-semibold text-slate-300 ring-1 ring-slate-700 transition-colors hover:bg-slate-800"
-      >
-        <History className="size-4" aria-hidden="true" />
-        Historial
-      </button>
+      {/* Historial button was moved to header */}
 
       {historyOpen && (
         <>

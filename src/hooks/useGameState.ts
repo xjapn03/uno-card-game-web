@@ -14,12 +14,14 @@ export const useGameState = (gameId: number | string) =>
   useQuery({
     queryKey: ["game-state", gameId],
     queryFn: async () => (await gameStateApi.getGameState(gameId)).data,
+    gcTime: 0,
   });
 
 export const useHand = (gameId: number | string) =>
   useQuery({
     queryKey: ["hand", gameId],
     queryFn: async () => (await gameStateApi.getHand(gameId)).data,
+    gcTime: 0,
   });
 
 export const useHistory = (gameId: number | string) =>

@@ -184,7 +184,7 @@ export const useGameStore = create<GameStoreState>()((set) => ({
           ...nextPlayers,
           [penaltyUser]: {
             ...(nextPlayers[penaltyUser] ?? { unoCalled: false }),
-            cardCount: payload.penalty.card_count,
+            cardCount: (nextPlayers[penaltyUser]?.cardCount ?? 0) + payload.penalty.card_count,
             // Robo por penalidad -> el badge UNO se apaga (la mano crecio).
             unoCalled: false,
           },

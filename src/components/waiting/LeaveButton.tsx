@@ -24,7 +24,15 @@ export const LeaveButton = ({ gameId }: LeaveButtonProps) => {
   };
 
   return (
-    <Button variant="ghost" onClick={handleClick} disabled={leave.isPending}>
+    <Button
+      variant="ghost"
+      onClick={() => {
+        if (window.confirm("¿Estás seguro de que quieres abandonar la partida?")) {
+          handleClick();
+        }
+      }}
+      disabled={leave.isPending}
+    >
       Abandonar partida
     </Button>
   );
