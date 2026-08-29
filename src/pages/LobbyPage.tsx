@@ -3,6 +3,7 @@ import { Avatar } from "../components/ui/Avatar";
 import { LogoutButton } from "../components/auth/LogoutButton";
 import { GamesList } from "../components/lobby/GamesList";
 import { CreateGameForm } from "../components/lobby/CreateGameForm";
+import { Leaderboard } from "../components/lobby/Leaderboard";
 
 export default function LobbyPage() {
   const user = useAuthStore((state) => state.user);
@@ -30,6 +31,10 @@ export default function LobbyPage() {
       <section className="rounded-2xl bg-slate-900 p-6 ring-1 ring-slate-700">
         <h2 className="mb-4 font-semibold text-slate-200">Crear partida</h2>
         <CreateGameForm />
+      </section>
+
+      <section className="mt-4">
+        <Leaderboard />
       </section>
     </main>
   );

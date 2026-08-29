@@ -48,10 +48,11 @@ interface GameStoreState {
   winner: string | null;
   scores: Record<string, number> | null;
   /**
-   * Color activo tras un comodin. El backend NO persiste el color elegido
-   * (en card-play.validator.js la pila con wild acepta cualquier carta), asi
-   * que esto es SOLO UI: se fija al jugar yo un comodin (WildColorPicker) y
-   * se conserva con el broadcast; el comodin de un rival deja null.
+   * Color activo tras un comodin. El backend lo rastrea (turn.service fija
+   * activeColor al jugar un comodin) y lo envia en /state y en cada broadcast
+   * (active_color, withTurnInfo). Aqui se sigue esa fuente de verdad; el unico
+   * caso "local" es el optimismo al jugar YO un comodin (WildColorPicker fija
+   * el color antes del ACK) — y se revierte si el servidor rechaza la jugada.
    */
   activeColor: CardColor | null;
   /**
@@ -184,7 +185,7 @@ export const useGameStore = create<GameStoreState>()((set) => ({
           ...nextPlayers,
           [penaltyUser]: {
             ...(nextPlayers[penaltyUser] ?? { unoCalled: false }),
-            cardCount: payload.penalty.card_count,
+            cardCount: (nextPlayers[penaltyUser]?.cardCount ?? 0) + payload.penalty.card_count,
             // Robo por penalidad -> el badge UNO se apaga (la mano crecio).
             unoCalled: false,
           },
@@ -239,29 +240,28 @@ export const useGameStore = create<GameStoreState>()((set) => ({
     }),
 
   applyCardDrawn: (payload) =>
-    set((state) => {
-      const isMine = state.myUserId === payload.user_id;
-      return {
-        deckRemaining: payload.deck_remaining,
-        currentPlayer: payload.current_player,
-        direction: payload.direction,
-        players: {
-          ...state.players,
-          [payload.user]: {
-            ...(state.players[payload.user] ?? { unoCalled: false }),
-            cardCount: payload.cards,
-            // Al robar la mano crece -> el badge UNO se apaga (backend lo resetea).
-            unoCalled: false,
-          },
+    set((state) => ({
+      deckRemaining: payload.deck_remaining,
+      currentPlayer: payload.current_player,
+      direction: payload.direction,
+      players: {
+        ...state.players,
+        [payload.user]: {
+          ...(state.players[payload.user] ?? { unoCalled: false }),
+          cardCount: payload.cards,
+          // Al robar la mano crece -> el badge UNO se apaga (backend lo resetea).
+          unoCalled: false,
         },
-        myHand: isMine ? [...state.myHand, payload.card] : state.myHand,
-        turnHistory: [
-          ...state.turnHistory,
-          { type: "draw", userId: payload.user_id, card: payload.card, at: new Date().toISOString() },
-        ],
-        lastEvent: { name: "card-drawn", payload },
-      };
-    }),
+      },
+      // H25: la carta robada NO viaja en el broadcast; mi mano se actualiza
+      // con el evento PRIVADO hand-updated (mano completa).
+      myHand: state.myHand,
+      turnHistory: [
+        ...state.turnHistory,
+        { type: "draw", userId: payload.user_id, at: new Date().toISOString() },
+      ],
+      lastEvent: { name: "card-drawn", payload },
+    })),
 
   applyUnoSaid: (payload) =>
     set((state) => ({
@@ -299,7 +299,9 @@ export const useGameStore = create<GameStoreState>()((set) => ({
       const usernameById = { ...state.usernameById };
       delete usernameById[payload.user_id];
 
-      // Si quedo <2 jugadores, el ultimo que quedo gano y la partida termino.
+      // Si quedo <2 jugadores, el backend marca game_over: true. Desde H31 el
+      // abandono NO deja ganador (winner ausente): la partida termina y el
+      // leaderboard no se contamina con victorias de 0 puntos.
       if (payload.game_over) {
         const winnerName =
           payload.winner != null

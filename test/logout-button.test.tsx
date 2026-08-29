@@ -46,10 +46,10 @@ describe("LogoutButton", () => {
   });
 
   it("no limpia la sesion si el logout del backend falla", async () => {
-    // Arrange
+    // Arrange: rechazo con forma desconocida -> mensaje generico (H37).
     const user = userEvent.setup();
     useToastStore.getState().clearToasts();
-    vi.mocked(authApi.logout).mockRejectedValue(new Error("red"));
+    vi.mocked(authApi.logout).mockRejectedValue({ code: "ERR_UNKNOWN" } as never);
     renderWithProviders(<LogoutButton />);
 
     // Act

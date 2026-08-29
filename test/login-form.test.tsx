@@ -52,10 +52,11 @@ describe("LoginForm", () => {
     expect(useAuthStore.getState().token).toBe("jwt-token");
   });
 
-  it("muestra el error de credenciales cuando el login falla", async () => {
-    // Arrange
+  it("muestra un mensaje generico para errores desconocidos", async () => {
+    // Arrange: un rechazo que NO es AxiosError ni Error (forma desconocida)
+    // cae al fallback generico (H37 preserva solo los Error con mensaje).
     const user = userEvent.setup();
-    vi.mocked(authApi.login).mockRejectedValue(new Error("401"));
+    vi.mocked(authApi.login).mockRejectedValue("boom" as never);
     renderWithProviders(<LoginForm />);
 
     // Act

@@ -8,8 +8,10 @@ import { useTableAnimations, animateMyPlay } from "../hooks/useTableAnimations";
 import { useTapGuard } from "../hooks/useTapGuard";
 import { useGameStore } from "../store/game.store";
 import type { Card, CardColor } from "../types";
+import { notifyApiError } from "../utils/api-error";
 import { Spinner } from "../components/ui/Spinner";
 import { Button } from "../components/ui/Button";
+import { ErrorState } from "../components/ui/ErrorState";
 import { PlayerHand } from "../components/cards/PlayerHand";
 import { Deck } from "../components/cards/Deck";
 import { DiscardPile } from "../components/cards/DiscardPile";
@@ -18,6 +20,7 @@ import { TurnIndicator } from "../components/table/TurnIndicator";
 import { HistoryPanel } from "../components/table/HistoryPanel";
 import { WildColorPicker } from "../components/modals/WildColorPicker";
 import { GameOverModal } from "../components/modals/GameOverModal";
+import { ConfirmDialog } from "../components/modals/ConfirmDialog";
 
 /**
  * Mesa de juego completa (mobile-first, PLAN-FRONTEND §7.1):
@@ -31,7 +34,8 @@ export default function GamePage() {
   const gameId = id!;
   const navigate = useNavigate();
   const { isConnected, actions } = useGameSocket(gameId);
-  useHydrateGame(gameId);
+  // H38: el error de /state se expone para no quedar en un Spinner infinito.
+  const { stateError, retryState } = useHydrateGame(gameId);
 
   const handRef = useRef<HTMLDivElement>(null);
   const deckRef = useRef<HTMLDivElement>(null);
@@ -60,13 +64,31 @@ export default function GamePage() {
   const [pendingWild, setPendingWild] = useState<Card | null>(null);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [isUnoCalling, setIsUnoCalling] = useState(false);
+  // H36: confirmacion de abandono con modal propio (no window.confirm).
+  const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
+  const actionGuard = useTapGuard();
   const drawGuard = useTapGuard();
+
+  // Reset isUnoCalling if hand length changes or uno is confirmed
+  useEffect(() => {
+    setIsUnoCalling(false);
+  }, [myHand.length, myUsername, players]);
 
   // Al cambiar la mano (jugada/robo confirmados) se limpia la seleccion.
   const myHandLength = useGameStore((state) => state.myHand.length);
   useEffect(() => {
     setSelectedIndex(null);
   }, [myHandLength]);
+
+  if (stateError) {
+    return (
+      <ErrorState
+        message="No se pudo cargar la partida. Revisa tu conexion."
+        onRetry={retryState}
+      />
+    );
+  }
 
   if (!status) {
     return <Spinner label="Preparando la mesa..." />;
@@ -80,10 +102,24 @@ export default function GamePage() {
     Object.entries(usernameById).map(([userId, user]) => [user, Number(userId)])
   );
 
-  /** Emite la jugada con animacion optimista (y el color elegido en comodin). */
-  const playCard = (card: Card, chosenColor?: CardColor) => {
+  /** Emite la jugada con animacion optimista (y el color elegido en comodin).
+   * H37: espera el ACK del servidor; si la jugada es rechazada o la red
+   * falla, la carta sigue en la mano (el store no cambio) y se avisa.
+   * `onReject` permite deshacer el optimismo local (p. ej. el color activo
+   * elegido en un comodin) cuando el servidor NO confirma la jugada. */
+  const playCard = async (
+    card: Card,
+    chosenColor?: CardColor,
+    onReject?: () => void
+  ) => {
     animateMyPlayToDiscard(card);
-    actions.playCard(card, chosenColor);
+    try {
+      await actions.playCard(card, chosenColor);
+    } catch (error) {
+      setSelectedIndex(null);
+      onReject?.();
+      notifyApiError(error);
+    }
   };
 
   /**
@@ -112,8 +148,15 @@ export default function GamePage() {
   };
 
   const handleWildConfirm = (color: CardColor) => {
+    // Optimismo LOCAL (halo + resaltado al instante): el store se entera del
+    // color elegido ANTES del ACK. Si el servidor rechaza la jugada (o el ACK
+    // expira), se RESTAURA el color anterior: si quedara el nuevo, el
+    // resaltado mentiria (marcaria como jugables las cartas del color elegido
+    // sobre un comodin que el servidor sigue validando con el color viejo) y
+    // ademas bloquearia el robo (canDraw usa getPlayableCards).
+    const previousColor = useGameStore.getState().activeColor;
     setActiveColor(color);
-    if (pendingWild) playCard(pendingWild, color);
+    if (pendingWild) playCard(pendingWild, color, () => setActiveColor(previousColor));
     setPendingWild(null);
   };
 
@@ -138,13 +181,19 @@ export default function GamePage() {
           {isConnected ? "Conectado" : "Reconectando..."}
         </div>
         <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setHistoryOpen((open) => !open)}
+            aria-expanded={historyOpen}
+            title="Historial"
+            className="flex items-center justify-center rounded-full bg-slate-900 p-2 text-slate-300 ring-1 ring-slate-700 transition-colors hover:bg-slate-800"
+          >
+            <History className="size-4" aria-hidden="true" />
+          </button>
           <TurnIndicator currentPlayer={currentPlayer} isMyTurn={isMyTurn} direction={direction} />
           <Button
             variant="ghost"
-            onClick={() => {
-              actions.leave();
-              navigate("/");
-            }}
+            onClick={() => setLeaveConfirmOpen(true)}
             className="text-uno-red hover:bg-uno-red/10"
           >
             Abandonar
@@ -181,7 +230,7 @@ export default function GamePage() {
               userIdByUsername[name] !== undefined && (
                 <button
                   type="button"
-                  onClick={() => actions.challengeUno(userIdByUsername[name]!)}
+                  onClick={() => actionGuard(() => actions.challengeUno(userIdByUsername[name]!))}
                   className="min-h-9 rounded-full bg-uno-red/20 px-3 py-1 text-xs font-semibold text-uno-red transition-colors hover:bg-uno-red/30"
                 >
                   Desafiar
@@ -196,7 +245,17 @@ export default function GamePage() {
           <Deck
             count={deckRemaining}
             disabled={!canDraw}
-            onDraw={() => drawGuard(() => actions.drawCard())}
+            onDraw={() =>
+              drawGuard(async () => {
+                // H37: robo con ACK — si la red falla se avisa (el estado se
+                // resincroniza con /state al reconectar).
+                try {
+                  await actions.drawCard();
+                } catch (error) {
+                  notifyApiError(error);
+                }
+              })
+            }
           />
         </div>
         <div ref={discardRef}>
@@ -221,11 +280,15 @@ export default function GamePage() {
         </div>
       </section>
 
-      {myHand.length === 1 && status === "active" && (
+      {myHand.length === 1 && status === "active" && !players[myUsername!]?.unoCalled && (
         <Button
           variant="danger"
-          onClick={() => actions.sayUno()}
-          className="fixed bottom-40 left-1/2 z-30 -translate-x-1/2 animate-pulse text-lg shadow-lg shadow-slate-950/60"
+          disabled={isUnoCalling}
+          onClick={() => {
+            setIsUnoCalling(true);
+            actions.sayUno();
+          }}
+          className="fixed bottom-40 left-1/2 z-30 -translate-x-1/2 animate-pulse text-lg shadow-lg shadow-slate-950/60 disabled:animate-none disabled:opacity-50"
         >
           UNO!
         </Button>
@@ -240,15 +303,7 @@ export default function GamePage() {
         </Button>
       )}
 
-      <button
-        type="button"
-        onClick={() => setHistoryOpen((open) => !open)}
-        aria-expanded={historyOpen}
-        className="fixed bottom-24 left-4 z-30 flex min-h-11 items-center gap-2 rounded-full bg-slate-900 px-4 text-sm font-semibold text-slate-300 ring-1 ring-slate-700 transition-colors hover:bg-slate-800"
-      >
-        <History className="size-4" aria-hidden="true" />
-        Historial
-      </button>
+      {/* Historial button was moved to header */}
 
       {historyOpen && (
         <>
@@ -284,6 +339,20 @@ export default function GamePage() {
           winner={winner}
           scores={scores}
           onBackToLobby={() => navigate("/")}
+        />
+      )}
+      {leaveConfirmOpen && (
+        <ConfirmDialog
+          title="Abandonar partida"
+          message="¿Estás seguro de que quieres abandonar la partida?"
+          confirmLabel="Sí, abandonar"
+          onConfirm={async () => {
+            setLeaveConfirmOpen(false);
+            // H33: se espera el ACK del servidor antes de navegar.
+            await actions.leave();
+            navigate("/");
+          }}
+          onCancel={() => setLeaveConfirmOpen(false)}
         />
       )}
     </main>

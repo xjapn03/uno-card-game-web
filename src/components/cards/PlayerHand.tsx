@@ -40,7 +40,7 @@ export const PlayerHand = ({
     >
       {hand.map((card, index) => {
         const playable = isMyTurn && isCardPlayable(card, topCard, activeColor);
-        const dimmed = !isCardPlayable(card, topCard, activeColor);
+        const dimmed = !isMyTurn || !isCardPlayable(card, topCard, activeColor);
         return (
           <Card
             key={`${card.color}-${card.value}-${index}`}

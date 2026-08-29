@@ -9,6 +9,8 @@ import type { CardPlayedPayload } from "../src/types";
 
 const socketMock = vi.hoisted(() => {
   const listeners: Record<string, Array<(...args: unknown[]) => void>> = {};
+  // H37: resultado del ACK que "devuelve el servidor" (configurable por test).
+  const ackResult: { success: boolean; statusCode?: number; errors?: string[] } = { success: true };
   const socket = {
     emitted: [] as Array<[string, ...unknown[]]>,
     on: (event: string, fn: (...args: unknown[]) => void) => {
@@ -21,6 +23,11 @@ const socketMock = vi.hoisted(() => {
     },
     emit: (event: string, ...args: unknown[]) => {
       socket.emitted.push([event, ...args]);
+      // Simula el servidor: si el emisor paso un callback ACK, se invoca.
+      const maybeAck = args[args.length - 1];
+      if (typeof maybeAck === "function") {
+        (maybeAck as (...a: unknown[]) => void)({ ...ackResult });
+      }
       return socket;
     },
     connect: () => {
@@ -35,8 +42,11 @@ const socketMock = vi.hoisted(() => {
   const reset = () => {
     socket.emitted.length = 0;
     Object.keys(listeners).forEach((key) => delete listeners[key]);
+    ackResult.success = true;
+    ackResult.statusCode = undefined;
+    ackResult.errors = undefined;
   };
-  return { socket, trigger, reset };
+  return { socket, trigger, reset, ackResult };
 });
 
 vi.mock("../src/sockets/socket", () => ({
@@ -163,16 +173,89 @@ describe("useGameSocket", () => {
     });
   });
 
-  it("la accion leave emite el evento 'leave' del socket", () => {
+  it("la accion leave emite 'leave' con ACK y resuelve la Promise (H33)", async () => {
     // Arrange
     const queryClient = new QueryClient();
     const { result } = renderGameSocket(4, queryClient);
 
     // Act
-    result.current.actions.leave();
+    await result.current.actions.leave();
 
-    // Assert
-    expect(socketMock.socket.emitted).toContainEqual(["leave", 4]);
+    // Assert: el evento lleva el gameId y un callback ACK como ultimo arg.
+    const leaveCall = socketMock.socket.emitted.find(([event]) => event === "leave");
+    expect(leaveCall).toBeDefined();
+    expect(leaveCall?.[1]).toBe(4);
+    expect(typeof leaveCall?.[2]).toBe("function");
+  });
+
+  it("joined (servidor) refresca /state y /hand (H46)", () => {
+    // Arrange: se observa la invalidacion de queries del QueryClient real.
+    const queryClient = new QueryClient();
+    const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
+    renderGameSocket(4, queryClient);
+
+    // Act: el servidor confirma la membresia a la sala.
+    act(() => socketMock.trigger("joined", { game_id: 4, user: "alice" }));
+
+    // Assert: con los datos ya accesibles se refrescan /state + /hand.
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["game-state", 4] });
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["hand", 4] });
+  });
+
+  it("playCard emite con ACK y resuelve cuando el servidor acepta (H37)", async () => {
+    // Arrange
+    const queryClient = new QueryClient();
+    const { result } = renderGameSocket(4, queryClient);
+
+    // Act
+    await act(async () => {
+      await result.current.actions.playCard({ color: "red", value: "5" });
+    });
+
+    // Assert: el payload lleva la carta y el ultimo arg es el callback ACK.
+    const playCall = socketMock.socket.emitted.find(([event]) => event === "play-card");
+    expect(playCall).toBeDefined();
+    expect(playCall?.[1]).toMatchObject({ gameId: 4, card: { color: "red", value: "5" } });
+    expect(typeof playCall?.[2]).toBe("function");
+  });
+
+  it("playCard rechaza cuando el ACK del servidor falla (H37)", async () => {
+    // Arrange: el servidor rechaza la jugada.
+    const queryClient = new QueryClient();
+    const { result } = renderGameSocket(4, queryClient);
+    socketMock.ackResult.success = false;
+    socketMock.ackResult.statusCode = 400;
+    socketMock.ackResult.errors = ["No es tu turno."];
+
+    // Act
+    let errorMessage = "";
+    await act(async () => {
+      try {
+        await result.current.actions.playCard({ color: "red", value: "5" });
+      } catch (error) {
+        errorMessage = (error as Error).message;
+      }
+    });
+
+    // Assert: el error del ACK llega a quien llamo (GamePage lo muestra).
+    expect(errorMessage).toBe("No es tu turno.");
+  });
+
+  it("drawCard emite con ACK y resuelve cuando el servidor acepta (H37)", async () => {
+    // Arrange
+    const queryClient = new QueryClient();
+    const { result } = renderGameSocket(4, queryClient);
+
+    // Act
+    await act(async () => {
+      await result.current.actions.drawCard();
+    });
+
+    // Assert: el evento lleva el gameId y un callback ACK.
+    const drawCall = socketMock.socket.emitted.find(([event]) => event === "draw-card");
+    expect(drawCall).toBeDefined();
+    expect(drawCall?.[1]).toBe(4);
+    expect(typeof drawCall?.[2]).toBe("function");
   });
 
   it("player-left actualiza el store (quita al jugador que abandono)", () => {

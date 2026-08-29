@@ -138,7 +138,8 @@ export interface PlayTurnEntry {
 export interface DrawTurnEntry {
   type: "draw";
   userId: number;
-  card: Card;
+  /** H25: el historial publico no expone la carta robada (campo omitido). */
+  card?: Card;
   at: string;
 }
 
@@ -259,7 +260,10 @@ export interface CardDrawnPayload extends TurnInfoPayload {
   user_id: number;
   user: string;
   message: string;
-  card: Card;
+  /**
+   * H25: la carta robada NO viaja en el broadcast de sala (un rival no debe
+   * conocerla). La mano propia se recibe en privado via "hand-updated".
+   */
 }
 
 export interface UnoSaidPayload {
@@ -278,7 +282,8 @@ export interface UnoChallengedPayload extends TurnInfoPayload {
 
 /**
  * Evento de abandono de partida. Si quedaron <2 jugadores, el payload trae
- * game_over + winner (el ultimo que quedo gana) para que la mesa lo refleje.
+ * game_over: true. Desde H31 un abandono NO deja ganador (winner ausente):
+ * la partida simplemente termina sin score.
  */
 export interface PlayerLeftPayload extends TurnInfoPayload {
   user_id: number;
@@ -328,9 +333,20 @@ export interface ServerToClientEvents {
 export interface ClientToServerEvents {
   join: (gameId: number | string) => void;
   deal: (payload: { gameId: number | string; options?: DealRequest }) => void;
-  "play-card": (payload: { gameId: number | string; card: Card; chosenColor?: CardColor }) => void;
-  "draw-card": (gameId: number | string) => void;
+  // H37: play-card y draw-card aceptan un ACK opcional (mismo contrato que
+  // leave): el servidor confirma aceptacion/rechazo por callback.
+  "play-card": (
+    payload: { gameId: number | string; card: Card; chosenColor?: CardColor },
+    ack?: (result: { success: boolean; statusCode?: number; errors?: string[] }) => void
+  ) => void;
+  "draw-card": (
+    gameId: number | string,
+    ack?: (result: { success: boolean; statusCode?: number; errors?: string[] }) => void
+  ) => void;
   "say-uno": (gameId: number | string) => void;
   "challenge-uno": (payload: ChallengeUnoRequest & { gameId: number | string }) => void;
-  leave: (gameId: number | string) => void;
+  leave: (
+    gameId: number | string,
+    ack?: (result: { success: boolean; statusCode?: number; errors?: string[] }) => void
+  ) => void;
 }

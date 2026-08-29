@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AxiosError } from "axios";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -16,6 +16,7 @@ vi.mock("../src/api/games.api", () => ({
   createGame: vi.fn(),
   joinGame: vi.fn(),
   setPlayerReady: vi.fn(),
+  setPlayerUnready: vi.fn(),
   startGame: vi.fn(),
   leaveGame: vi.fn(),
   dealCards: vi.fn(),
@@ -66,6 +67,11 @@ describe("WaitingRoomPage", () => {
     vi.mocked(gameStateApi.getPlayers).mockResolvedValue({ data: { game_id: 4, players: roster } } as never);
   });
 
+  afterEach(() => {
+    // Restaura spies de window (p. ej. window.confirm) entre tests.
+    vi.restoreAllMocks();
+  });
+
   it("muestra el roster con el estado de listo de cada jugador", async () => {
     // Act
     renderRoom();
@@ -75,6 +81,27 @@ describe("WaitingRoomPage", () => {
     const bobRow = (await screen.findByText("bob")).closest("li");
     expect(bobRow).not.toBeNull();
     expect(within(bobRow as HTMLElement).getByText("Listo")).toBeInTheDocument();
+  });
+
+  it("muestra error con reintento si el fetch de la partida falla (H21)", async () => {
+    // Arrange: fallo de red al cargar la sala de espera.
+    const user = userEvent.setup();
+    vi.mocked(gamesApi.getGame)
+      .mockRejectedValueOnce(new Error("Network Error"))
+      .mockResolvedValueOnce({ data: waitingGame } as never);
+
+    // Act
+    renderRoom();
+
+    // Assert: estado de error explicito (no un Spinner infinito)
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /no se pudo cargar la sala de espera/i
+    );
+
+    // Al reintentar, la sala carga normalmente.
+    await user.click(screen.getByRole("button", { name: "Reintentar" }));
+    expect(await screen.findByText("Partida 4")).toBeInTheDocument();
+    expect(gamesApi.getGame).toHaveBeenCalledTimes(2);
   });
 
   it("marcarse listo llama a POST ready", async () => {
@@ -163,7 +190,25 @@ describe("WaitingRoomPage", () => {
     await waitFor(() => expect(gamesApi.startGame).toHaveBeenCalledWith("4"));
   });
 
-  it("abandonar llama a leave y navega al lobby", async () => {
+  it("abandonar pide confirmacion en modal y navega al lobby (H36)", async () => {
+    // Arrange: el modal propio (ConfirmDialog) reemplaza window.confirm.
+    const user = userEvent.setup();
+    vi.mocked(gamesApi.leaveGame).mockResolvedValue({
+      data: { message: "User left the game successfully" },
+    } as never);
+    renderRoom();
+
+    // Act: abrir la confirmacion y aceptarla.
+    await screen.findByText("alice");
+    await user.click(screen.getByRole("button", { name: "Abandonar partida" }));
+    await user.click(screen.getByRole("button", { name: "Sí, abandonar" }));
+
+    // Assert
+    await waitFor(() => expect(gamesApi.leaveGame).toHaveBeenCalledWith("4"));
+    expect(await screen.findByText("lobby")).toBeInTheDocument();
+  });
+
+  it("cancelar la confirmacion no abandona (H36)", async () => {
     // Arrange
     const user = userEvent.setup();
     vi.mocked(gamesApi.leaveGame).mockResolvedValue({
@@ -171,13 +216,39 @@ describe("WaitingRoomPage", () => {
     } as never);
     renderRoom();
 
-    // Act
+    // Act: abrir el modal y cancelar.
     await screen.findByText("alice");
     await user.click(screen.getByRole("button", { name: "Abandonar partida" }));
+    await user.click(screen.getByRole("button", { name: "Volver" }));
+
+    // Assert: no se abandona y seguimos en la sala.
+    expect(gamesApi.leaveGame).not.toHaveBeenCalled();
+    expect(screen.getByText("Partida 4")).toBeInTheDocument();
+  });
+
+  it("al estar listo muestra 'Cancelar listo' y llama a unready (H35)", async () => {
+    // Arrange: alice ya esta lista en el roster.
+    const user = userEvent.setup();
+    vi.mocked(gameStateApi.getPlayers).mockResolvedValue({
+      data: {
+        game_id: 4,
+        players: [
+          { user_id: 1, user: "alice", is_ready: true },
+          { user_id: 2, user: "bob", is_ready: true },
+        ],
+      },
+    } as never);
+    vi.mocked(gamesApi.setPlayerUnready).mockResolvedValue({
+      data: { message: "Player not ready" },
+    } as never);
+    renderRoom();
+
+    // Act
+    await screen.findByText("alice");
+    await user.click(screen.getByRole("button", { name: "Cancelar listo" }));
 
     // Assert
-    await waitFor(() => expect(gamesApi.leaveGame).toHaveBeenCalledWith("4"));
-    expect(await screen.findByText("lobby")).toBeInTheDocument();
+    await waitFor(() => expect(gamesApi.setPlayerUnready).toHaveBeenCalledWith("4"));
   });
 
   it("con el juego activo muestra repartir y navega a la mesa al repartir", async () => {

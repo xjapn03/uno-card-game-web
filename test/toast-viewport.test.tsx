@@ -51,4 +51,18 @@ describe("ToastViewport", () => {
     // Assert
     expect(screen.queryByText("Fallo")).not.toBeInTheDocument();
   });
+
+  it("los errores se anuncian con role=alert; el resto con status (H39)", () => {
+    // Arrange
+    useToastStore.getState().addError("No es tu turno.");
+    useToastStore.getState().addSuccess("Listo");
+
+    // Act
+    render(<ToastViewport />);
+
+    // Assert: el error se anuncia de forma assertiva (role=alert) y el exito
+    // como status (polite).
+    expect(screen.getByRole("alert")).toHaveTextContent("No es tu turno.");
+    expect(screen.getByRole("status")).toHaveTextContent("Listo");
+  });
 });

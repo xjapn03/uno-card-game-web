@@ -12,6 +12,10 @@ import { defineConfig } from "@playwright/test";
  */
 export default defineConfig({
   testDir: "./e2e",
+  // Limpieza post-corrida: borra de la BD los usuarios que creo la suite
+  // (ver e2e/global-teardown.ts y e2e/tracked-users.ts) para que el
+  // leaderboard no se contamine con victorias fantasma de 0 pts.
+  globalTeardown: "./e2e/global-teardown.ts",
   fullyParallel: false,
   workers: 1,
   timeout: 90_000,
