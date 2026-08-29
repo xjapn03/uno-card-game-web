@@ -43,6 +43,18 @@ export const useSetReady = (gameId: number | string) => {
   });
 };
 
+// H35: desmarcarse de "listo" (misma invalidacion que useSetReady).
+export const useSetUnready = (gameId: number | string) => {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async () => (await gamesApi.setPlayerUnready(gameId)).data,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["players", gameId] });
+    },
+  });
+};
+
 export const useStartGame = (gameId: number | string) => {
   const queryClient = useQueryClient();
 

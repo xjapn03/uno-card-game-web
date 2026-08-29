@@ -16,6 +16,7 @@ vi.mock("../src/api/games.api", () => ({
   createGame: vi.fn(),
   joinGame: vi.fn(),
   setPlayerReady: vi.fn(),
+  setPlayerUnready: vi.fn(),
   startGame: vi.fn(),
   leaveGame: vi.fn(),
   dealCards: vi.fn(),
@@ -189,22 +190,65 @@ describe("WaitingRoomPage", () => {
     await waitFor(() => expect(gamesApi.startGame).toHaveBeenCalledWith("4"));
   });
 
-  it("abandonar llama a leave y navega al lobby", async () => {
-    // Arrange: LeaveButton pide confirmacion nativa; se acepta.
-    vi.spyOn(window, "confirm").mockReturnValue(true);
+  it("abandonar pide confirmacion en modal y navega al lobby (H36)", async () => {
+    // Arrange: el modal propio (ConfirmDialog) reemplaza window.confirm.
     const user = userEvent.setup();
     vi.mocked(gamesApi.leaveGame).mockResolvedValue({
       data: { message: "User left the game successfully" },
     } as never);
     renderRoom();
 
-    // Act
+    // Act: abrir la confirmacion y aceptarla.
     await screen.findByText("alice");
     await user.click(screen.getByRole("button", { name: "Abandonar partida" }));
+    await user.click(screen.getByRole("button", { name: "Sí, abandonar" }));
 
     // Assert
     await waitFor(() => expect(gamesApi.leaveGame).toHaveBeenCalledWith("4"));
     expect(await screen.findByText("lobby")).toBeInTheDocument();
+  });
+
+  it("cancelar la confirmacion no abandona (H36)", async () => {
+    // Arrange
+    const user = userEvent.setup();
+    vi.mocked(gamesApi.leaveGame).mockResolvedValue({
+      data: { message: "User left the game successfully" },
+    } as never);
+    renderRoom();
+
+    // Act: abrir el modal y cancelar.
+    await screen.findByText("alice");
+    await user.click(screen.getByRole("button", { name: "Abandonar partida" }));
+    await user.click(screen.getByRole("button", { name: "Volver" }));
+
+    // Assert: no se abandona y seguimos en la sala.
+    expect(gamesApi.leaveGame).not.toHaveBeenCalled();
+    expect(screen.getByText("Partida 4")).toBeInTheDocument();
+  });
+
+  it("al estar listo muestra 'Cancelar listo' y llama a unready (H35)", async () => {
+    // Arrange: alice ya esta lista en el roster.
+    const user = userEvent.setup();
+    vi.mocked(gameStateApi.getPlayers).mockResolvedValue({
+      data: {
+        game_id: 4,
+        players: [
+          { user_id: 1, user: "alice", is_ready: true },
+          { user_id: 2, user: "bob", is_ready: true },
+        ],
+      },
+    } as never);
+    vi.mocked(gamesApi.setPlayerUnready).mockResolvedValue({
+      data: { message: "Player not ready" },
+    } as never);
+    renderRoom();
+
+    // Act
+    await screen.findByText("alice");
+    await user.click(screen.getByRole("button", { name: "Cancelar listo" }));
+
+    // Assert
+    await waitFor(() => expect(gamesApi.setPlayerUnready).toHaveBeenCalledWith("4"));
   });
 
   it("con el juego activo muestra repartir y navega a la mesa al repartir", async () => {

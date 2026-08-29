@@ -7,6 +7,7 @@ import {
   useLeaveGame,
   usePlayers,
   useSetReady,
+  useSetUnready,
   useStartGame,
 } from "../src/hooks/useWaitingRoom";
 import { renderHookWithProviders } from "./hooks-utils";
@@ -17,6 +18,7 @@ vi.mock("../src/api/games.api", () => ({
   createGame: vi.fn(),
   joinGame: vi.fn(),
   setPlayerReady: vi.fn(),
+  setPlayerUnready: vi.fn(),
   startGame: vi.fn(),
   leaveGame: vi.fn(),
   dealCards: vi.fn(),
@@ -68,6 +70,21 @@ describe("useWaitingRoom", () => {
 
     // Assert
     expect(gamesApi.setPlayerReady).toHaveBeenCalledWith(4);
+  });
+
+  it("quita el listo llamando a unready (H35)", async () => {
+    // Arrange
+    vi.mocked(gamesApi.setPlayerUnready).mockResolvedValue({
+      data: { message: "Player not ready" },
+    } as never);
+
+    // Act
+    const { result } = renderHookWithProviders(() => useSetUnready(4));
+    result.current.mutate();
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+    // Assert
+    expect(gamesApi.setPlayerUnready).toHaveBeenCalledWith(4);
   });
 
   it("inicia el juego llamando a start", async () => {

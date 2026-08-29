@@ -8,6 +8,7 @@ import {
   leaveGame,
   listGames,
   setPlayerReady,
+  setPlayerUnready,
   startGame,
 } from "../src/api/games.api";
 
@@ -62,6 +63,14 @@ describe("games.api", () => {
 
     // Assert
     expect(http.post).toHaveBeenCalledWith("/games/7/ready");
+  });
+
+  it("setPlayerUnready hace POST a /games/:id/unready (H35)", () => {
+    // Act
+    setPlayerUnready(7);
+
+    // Assert
+    expect(http.post).toHaveBeenCalledWith("/games/7/unready");
   });
 
   it("startGame hace POST a /games/:id/start", () => {

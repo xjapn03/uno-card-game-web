@@ -19,6 +19,7 @@ import { TurnIndicator } from "../components/table/TurnIndicator";
 import { HistoryPanel } from "../components/table/HistoryPanel";
 import { WildColorPicker } from "../components/modals/WildColorPicker";
 import { GameOverModal } from "../components/modals/GameOverModal";
+import { ConfirmDialog } from "../components/modals/ConfirmDialog";
 
 /**
  * Mesa de juego completa (mobile-first, PLAN-FRONTEND §7.1):
@@ -63,6 +64,8 @@ export default function GamePage() {
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [isUnoCalling, setIsUnoCalling] = useState(false);
+  // H36: confirmacion de abandono con modal propio (no window.confirm).
+  const [leaveConfirmOpen, setLeaveConfirmOpen] = useState(false);
   const actionGuard = useTapGuard();
   const drawGuard = useTapGuard();
 
@@ -168,13 +171,7 @@ export default function GamePage() {
           <TurnIndicator currentPlayer={currentPlayer} isMyTurn={isMyTurn} direction={direction} />
           <Button
             variant="ghost"
-            onClick={async () => {
-              if (window.confirm("¿Estás seguro de que quieres abandonar la partida?")) {
-                // H33: se espera el ACK del servidor antes de navegar.
-                await actions.leave();
-                navigate("/");
-              }
-            }}
+            onClick={() => setLeaveConfirmOpen(true)}
             className="text-uno-red hover:bg-uno-red/10"
           >
             Abandonar
@@ -310,6 +307,20 @@ export default function GamePage() {
           winner={winner}
           scores={scores}
           onBackToLobby={() => navigate("/")}
+        />
+      )}
+      {leaveConfirmOpen && (
+        <ConfirmDialog
+          title="Abandonar partida"
+          message="¿Estás seguro de que quieres abandonar la partida?"
+          confirmLabel="Sí, abandonar"
+          onConfirm={async () => {
+            setLeaveConfirmOpen(false);
+            // H33: se espera el ACK del servidor antes de navegar.
+            await actions.leave();
+            navigate("/");
+          }}
+          onCancel={() => setLeaveConfirmOpen(false)}
         />
       )}
     </main>

@@ -25,6 +25,10 @@ export const joinGame = (gameId: number | string) =>
 export const setPlayerReady = (gameId: number | string) =>
   http.post<MessageResponse>(`/games/${gameId}/ready`);
 
+// H35: quitar el "listo" (POST /unready, mismo contrato que ready).
+export const setPlayerUnready = (gameId: number | string) =>
+  http.post<MessageResponse>(`/games/${gameId}/unready`);
+
 export const startGame = (gameId: number | string) =>
   http.post<MessageResponse>(`/games/${gameId}/start`);
 

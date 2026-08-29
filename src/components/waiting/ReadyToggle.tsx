@@ -1,4 +1,4 @@
-import { usePlayers, useSetReady } from "../../hooks/useWaitingRoom";
+import { usePlayers, useSetReady, useSetUnready } from "../../hooks/useWaitingRoom";
 import { useAuthStore } from "../../store/auth.store";
 import { notifyApiError } from "../../utils/api-error";
 import { Button } from "../ui/Button";
@@ -8,25 +8,19 @@ interface ReadyToggleProps {
 }
 
 /**
- * Boton "Marcarme listo" (POST /ready). El backend solo marca ready (no hay
- * unready), por eso una vez listo se muestra el estado, no otro boton.
+ * Toggle de "listo" en la sala de espera: marcarse (POST /ready) y
+ * desmarcarse (POST /unready, H35) — quien se marco por error ya no queda
+ * atascado esperando a que el creador inicie.
  */
 export const ReadyToggle = ({ gameId }: ReadyToggleProps) => {
   const setReady = useSetReady(gameId);
+  const setUnready = useSetUnready(gameId);
   const { data } = usePlayers(gameId);
   const myUsername = useAuthStore((state) => state.user?.username);
 
   const me = (data?.players ?? []).find((player) => player.user === myUsername);
 
-  if (me?.is_ready) {
-    return (
-      <p className="text-center text-sm font-semibold text-uno-green">
-        Ya estas listo. Esperando al resto...
-      </p>
-    );
-  }
-
-  const handleClick = async () => {
+  const handleSetReady = async () => {
     try {
       await setReady.mutateAsync();
     } catch (error) {
@@ -34,8 +28,28 @@ export const ReadyToggle = ({ gameId }: ReadyToggleProps) => {
     }
   };
 
+  const handleSetUnready = async () => {
+    try {
+      await setUnready.mutateAsync();
+    } catch (error) {
+      notifyApiError(error);
+    }
+  };
+
+  if (me?.is_ready) {
+    return (
+      <Button
+        variant="secondary"
+        onClick={handleSetUnready}
+        disabled={setUnready.isPending}
+      >
+        Cancelar listo
+      </Button>
+    );
+  }
+
   return (
-    <Button onClick={handleClick} disabled={setReady.isPending}>
+    <Button onClick={handleSetReady} disabled={setReady.isPending}>
       Marcarme listo
     </Button>
   );

@@ -342,8 +342,7 @@ describe("GamePage (mesa completa)", () => {
   });
 
   it("Abandonar emite leave y vuelve al lobby (menu principal)", async () => {
-    // Arrange: GamePage pide confirmacion nativa; se acepta.
-    vi.spyOn(window, "confirm").mockReturnValue(true);
+    // Arrange: confirmacion con modal propio (H36), sin window.confirm.
     const user = userEvent.setup();
     mockHydration({ hand: [{ color: "red", value: "9" }] });
 
@@ -351,6 +350,7 @@ describe("GamePage (mesa completa)", () => {
     renderTable();
     await screen.findByTestId("card-red-9");
     await user.click(screen.getByRole("button", { name: "Abandonar" }));
+    await user.click(screen.getByRole("button", { name: "Sí, abandonar" }));
 
     // Assert: emite leave con gameId + ACK y navega al lobby tras el ACK.
     const leaveCall = socketMock.socket.emitted.find(([event]) => event === "leave");
