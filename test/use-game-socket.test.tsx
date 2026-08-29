@@ -188,6 +188,20 @@ describe("useGameSocket", () => {
     expect(typeof leaveCall?.[2]).toBe("function");
   });
 
+  it("joined (servidor) refresca /state y /hand (H46)", () => {
+    // Arrange: se observa la invalidacion de queries del QueryClient real.
+    const queryClient = new QueryClient();
+    const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
+    renderGameSocket(4, queryClient);
+
+    // Act: el servidor confirma la membresia a la sala.
+    act(() => socketMock.trigger("joined", { game_id: 4, user: "alice" }));
+
+    // Assert: con los datos ya accesibles se refrescan /state + /hand.
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["game-state", 4] });
+    expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: ["hand", 4] });
+  });
+
   it("playCard emite con ACK y resuelve cuando el servidor acepta (H37)", async () => {
     // Arrange
     const queryClient = new QueryClient();

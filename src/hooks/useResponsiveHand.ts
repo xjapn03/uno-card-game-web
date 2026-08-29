@@ -15,25 +15,50 @@ export interface ResponsiveHand {
   offsetY: (index: number, total: number) => number;
 }
 
+// H43: matchMedia en navegadores reales — el evento "change" solo dispara
+// cuando el breakpoint CRUZA el limite, no en cada pixel de resize (evita
+// re-render de toda la mano al aparecer scrollbars, etc.). jsdom no tiene
+// matchMedia: se conserva el fallback innerWidth + resize para los tests.
+const WIDE_QUERY = "(min-width: 1024px)";
+const COMFORTABLE_QUERY = "(min-width: 640px)";
+
+const readTier = (): HandTier => {
+  if (typeof window === "undefined") return "wide";
+  if (typeof window.matchMedia === "function") {
+    if (window.matchMedia(WIDE_QUERY).matches) return "wide";
+    if (window.matchMedia(COMFORTABLE_QUERY).matches) return "comfortable";
+    return "compact";
+  }
+  return window.innerWidth < 640 ? "compact" : window.innerWidth < 1024 ? "comfortable" : "wide";
+};
+
 /**
  * Calculo responsive de la mano (PLAN-FRONTEND §9.1):
  * - compact  (< 640px): cartas mas pequenas, solapadas y scroll lineal.
  * - comfortable (>= 640px): cartas con espacio, scroll lineal.
  * - wide (>= 1024px): abanico con curvatura real (rotacion por indice).
- * Usa window.innerWidth + evento resize (matchMedia no existe en jsdom).
  */
 export const useResponsiveHand = (total = 0): ResponsiveHand => {
-  const [width, setWidth] = useState(() =>
-    typeof window === "undefined" ? 1024 : window.innerWidth
-  );
+  const [tier, setTier] = useState<HandTier>(readTier);
 
   useEffect(() => {
-    const onResize = () => setWidth(window.innerWidth);
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
+    if (typeof window.matchMedia !== "function") {
+      // jsdom (tests): fallback al comportamiento anterior (innerWidth).
+      const onResize = () => setTier(readTier());
+      window.addEventListener("resize", onResize);
+      return () => window.removeEventListener("resize", onResize);
+    }
+    // H43: matchMedia — solo re-renderiza cuando el breakpoint cambia.
+    const wide = window.matchMedia(WIDE_QUERY);
+    const comfortable = window.matchMedia(COMFORTABLE_QUERY);
+    const onChange = () => setTier(readTier());
+    wide.addEventListener("change", onChange);
+    comfortable.addEventListener("change", onChange);
+    return () => {
+      wide.removeEventListener("change", onChange);
+      comfortable.removeEventListener("change", onChange);
+    };
   }, []);
-
-  const tier: HandTier = width < 640 ? "compact" : width < 1024 ? "comfortable" : "wide";
 
   if (tier === "compact") {
     return {

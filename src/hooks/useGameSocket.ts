@@ -114,6 +114,13 @@ export const useGameSocket = (gameId: number | string) => {
       queryClient.invalidateQueries({ queryKey: ["game-state", gameId] });
       queryClient.invalidateQueries({ queryKey: ["hand", gameId] });
     };
+    // H46: el servidor confirma la membresia a la sala ("joined"). Con los
+    // datos ya accesibles, se refrescan /state + /hand — util cuando el join
+    // se re-emite tras una reconexion (antes el contrato estaba muerto).
+    const onJoined = () => {
+      queryClient.invalidateQueries({ queryKey: ["game-state", gameId] });
+      queryClient.invalidateQueries({ queryKey: ["hand", gameId] });
+    };
     const onConnectError = (error: Error) => {
       // Token invalido/expirado en el handshake -> sesion limpia y a login
       // (igual que un 401 de REST, PLAN-FRONTEND §5.2).
@@ -128,6 +135,7 @@ export const useGameSocket = (gameId: number | string) => {
     // "reconnect" es un evento reservado no tipado en socket.io-client v4.
     socket.on("reconnect" as never, onReconnect);
     socket.on("connect_error", onConnectError);
+    socket.on("joined", onJoined);
     socket.on("player-joined", gameEvents.applyPlayerJoined);
     socket.on("cards-dealt", onCardsDealt);
     socket.on("card-played", gameEvents.applyCardPlayed);
@@ -145,6 +153,7 @@ export const useGameSocket = (gameId: number | string) => {
       socket.off("disconnect", onDisconnect);
       socket.off("reconnect" as never, onReconnect);
       socket.off("connect_error", onConnectError);
+      socket.off("joined", onJoined);
       socket.off("player-joined", gameEvents.applyPlayerJoined);
       socket.off("cards-dealt", onCardsDealt);
       socket.off("card-played", gameEvents.applyCardPlayed);

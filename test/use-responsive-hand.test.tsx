@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderHook, act } from "@testing-library/react";
 import { useResponsiveHand } from "../src/hooks/useResponsiveHand";
 
@@ -18,6 +18,8 @@ describe("useResponsiveHand", () => {
 
   afterEach(() => {
     setViewport(1024);
+    // H43: los tests del fallback (jsdom) no deben ver el matchMedia simulado.
+    Reflect.deleteProperty(window, "matchMedia");
   });
 
   it("en pantalla pequeña (compact) usa cartas pequeñas y solapadas", () => {
@@ -71,5 +73,29 @@ describe("useResponsiveHand", () => {
 
     // Assert
     expect(result.current.tier).toBe("compact");
+  });
+
+  it("usa matchMedia cuando esta disponible (H43)", () => {
+    // Arrange: jsdom no tiene matchMedia; se simula un navegador real.
+    const mocks = new Map<string, boolean>([
+      ["(min-width: 1024px)", false],
+      ["(min-width: 640px)", true],
+    ]);
+    Object.defineProperty(window, "matchMedia", {
+      configurable: true,
+      writable: true,
+      value: vi.fn((query: string) => ({
+        matches: mocks.get(query) ?? false,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    });
+
+    // Act
+    const { result } = renderHook(() => useResponsiveHand(7));
+
+    // Assert: el tier sale de matchMedia (comfortable), NO de innerWidth
+    // (1024 -> wide por el fallback); matchMedia tiene la prioridad.
+    expect(result.current.tier).toBe("comfortable");
   });
 });
