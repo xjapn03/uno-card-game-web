@@ -164,21 +164,25 @@ describe("game.store · reducers de eventos de socket", () => {
   });
 
   describe("applyCardDrawn", () => {
-    it("agrega la carta a la mano propia solo si soy yo", () => {
+    it("la carta robada llega por el canal privado hand-updated (no en el broadcast)", () => {
       // Arrange
       seedStore();
       const drawn = { color: "wild", value: "wild4" } as const;
 
-      // Act
+      // Act: broadcast publico SIN la carta (H25).
       useGameStore.getState().applyCardDrawn({
         user_id: 1,
         user: "alice",
         message: "Card drawn successfully",
-        card: drawn,
         current_player: "bob",
         direction: 1,
         deck_remaining: 38,
         cards: 4,
+      });
+      // El canal privado entrega la mano completa al jugador.
+      useGameStore.getState().applyHandUpdated({
+        game_id: 4,
+        hand: [...useGameStore.getState().myHand, drawn],
       });
 
       // Assert
@@ -198,7 +202,6 @@ describe("game.store · reducers de eventos de socket", () => {
         user_id: 1,
         user: "alice",
         message: "Card drawn successfully",
-        card: { color: "green", value: "2" },
         current_player: "bob",
         direction: -1,
         deck_remaining: 38,
@@ -212,16 +215,15 @@ describe("game.store · reducers de eventos de socket", () => {
       expect(s.turnHistory.at(-1)).toMatchObject({ type: "draw", userId: 1 });
     });
 
-    it("no revela la carta robada por un rival (solo el conteo)", () => {
+    it("no revela la carta robada por un rival (el broadcast ni siquiera la trae)", () => {
       // Arrange
       seedStore();
 
-      // Act
+      // Act: el payload publico de card-drawn no incluye la carta (H25).
       useGameStore.getState().applyCardDrawn({
         user_id: 2,
         user: "bob",
         message: "Card drawn successfully",
-        card: { color: "green", value: "9" },
         current_player: "alice",
         direction: 1,
         deck_remaining: 38,
@@ -232,6 +234,7 @@ describe("game.store · reducers de eventos de socket", () => {
       const s = useGameStore.getState();
       expect(s.myHand).toHaveLength(3);
       expect(s.players.bob.cardCount).toBe(6);
+      expect(s.turnHistory.at(-1)).not.toHaveProperty("card");
     });
   });
 
@@ -379,7 +382,6 @@ describe("game.store · reducers de eventos de socket", () => {
         user_id: 1,
         user: "alice",
         message: "Card drawn successfully",
-        card: { color: "green", value: "5" },
         current_player: "bob",
         direction: 1,
         deck_remaining: 39,
@@ -527,7 +529,6 @@ describe("game.store · reducers de eventos de socket", () => {
         user_id: 2,
         user: "bob",
         message: "ok",
-        card: { color: "green", value: "5" },
         current_player: "alice",
         direction: 1,
         deck_remaining: 38,

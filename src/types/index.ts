@@ -138,7 +138,8 @@ export interface PlayTurnEntry {
 export interface DrawTurnEntry {
   type: "draw";
   userId: number;
-  card: Card;
+  /** H25: el historial publico no expone la carta robada (campo omitido). */
+  card?: Card;
   at: string;
 }
 
@@ -259,7 +260,10 @@ export interface CardDrawnPayload extends TurnInfoPayload {
   user_id: number;
   user: string;
   message: string;
-  card: Card;
+  /**
+   * H25: la carta robada NO viaja en el broadcast de sala (un rival no debe
+   * conocerla). La mano propia se recibe en privado via "hand-updated".
+   */
 }
 
 export interface UnoSaidPayload {

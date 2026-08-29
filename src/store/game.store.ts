@@ -239,29 +239,28 @@ export const useGameStore = create<GameStoreState>()((set) => ({
     }),
 
   applyCardDrawn: (payload) =>
-    set((state) => {
-      const isMine = state.myUserId === payload.user_id;
-      return {
-        deckRemaining: payload.deck_remaining,
-        currentPlayer: payload.current_player,
-        direction: payload.direction,
-        players: {
-          ...state.players,
-          [payload.user]: {
-            ...(state.players[payload.user] ?? { unoCalled: false }),
-            cardCount: payload.cards,
-            // Al robar la mano crece -> el badge UNO se apaga (backend lo resetea).
-            unoCalled: false,
-          },
+    set((state) => ({
+      deckRemaining: payload.deck_remaining,
+      currentPlayer: payload.current_player,
+      direction: payload.direction,
+      players: {
+        ...state.players,
+        [payload.user]: {
+          ...(state.players[payload.user] ?? { unoCalled: false }),
+          cardCount: payload.cards,
+          // Al robar la mano crece -> el badge UNO se apaga (backend lo resetea).
+          unoCalled: false,
         },
-        myHand: isMine ? [...state.myHand, payload.card] : state.myHand,
-        turnHistory: [
-          ...state.turnHistory,
-          { type: "draw", userId: payload.user_id, card: payload.card, at: new Date().toISOString() },
-        ],
-        lastEvent: { name: "card-drawn", payload },
-      };
-    }),
+      },
+      // H25: la carta robada NO viaja en el broadcast; mi mano se actualiza
+      // con el evento PRIVADO hand-updated (mano completa).
+      myHand: state.myHand,
+      turnHistory: [
+        ...state.turnHistory,
+        { type: "draw", userId: payload.user_id, at: new Date().toISOString() },
+      ],
+      lastEvent: { name: "card-drawn", payload },
+    })),
 
   applyUnoSaid: (payload) =>
     set((state) => ({
