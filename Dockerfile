@@ -15,10 +15,12 @@ COPY . .
 
 # API REST relativa al mismo origen (nginx proxea /api hacia el servicio api):
 # el navegador (PC o dispositivo LAN) no necesita CORS ni el puerto 3000 para
-# REST. El SOCKET va DIRECTO al puerto 3000 del host (funciona en la LAN y en
-# la PC); se sobrescribe con ARG si cambia la IP.
+# REST. El SOCKET tambien va al MISMO origen (nginx proxea /socket.io con
+# upgrade WebSocket): sin VITE_SOCKET_URL el cliente se conecta al origen que
+# lo sirve. Solo se define esta variable en despliegues SIN proxy inverso
+# (p. ej. dev local), nunca una IP fija del host.
 ARG VITE_API_URL=/api
-ARG VITE_SOCKET_URL=http://192.168.1.11:3000
+ARG VITE_SOCKET_URL=
 ENV VITE_API_URL=$VITE_API_URL VITE_SOCKET_URL=$VITE_SOCKET_URL
 RUN npm run build
 
