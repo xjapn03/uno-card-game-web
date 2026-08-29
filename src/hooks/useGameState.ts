@@ -70,6 +70,9 @@ export const useHydrateGame = (gameId: number | string) => {
     if (currentGame !== null && String(currentGame) !== String(gameId)) {
       useGameStore.getState().reset();
     }
+    return () => {
+      useGameStore.getState().reset();
+    };
   }, [gameId]);
 
   useEffect(() => {

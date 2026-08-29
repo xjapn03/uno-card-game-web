@@ -158,8 +158,10 @@ export default function GamePage() {
           <Button
             variant="ghost"
             onClick={() => {
-              actions.leave();
-              navigate("/");
+              if (window.confirm("¿Estás seguro de que quieres abandonar la partida?")) {
+                actions.leave();
+                navigate("/");
+              }
             }}
             className="text-uno-red hover:bg-uno-red/10"
           >
