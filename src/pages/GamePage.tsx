@@ -8,6 +8,7 @@ import { useTableAnimations, animateMyPlay } from "../hooks/useTableAnimations";
 import { useTapGuard } from "../hooks/useTapGuard";
 import { useGameStore } from "../store/game.store";
 import type { Card, CardColor } from "../types";
+import { notifyApiError } from "../utils/api-error";
 import { Spinner } from "../components/ui/Spinner";
 import { Button } from "../components/ui/Button";
 import { ErrorState } from "../components/ui/ErrorState";
@@ -101,10 +102,17 @@ export default function GamePage() {
     Object.entries(usernameById).map(([userId, user]) => [user, Number(userId)])
   );
 
-  /** Emite la jugada con animacion optimista (y el color elegido en comodin). */
-  const playCard = (card: Card, chosenColor?: CardColor) => {
+  /** Emite la jugada con animacion optimista (y el color elegido en comodin).
+   * H37: espera el ACK del servidor; si la jugada es rechazada o la red
+   * falla, la carta sigue en la mano (el store no cambio) y se avisa. */
+  const playCard = async (card: Card, chosenColor?: CardColor) => {
     animateMyPlayToDiscard(card);
-    actions.playCard(card, chosenColor);
+    try {
+      await actions.playCard(card, chosenColor);
+    } catch (error) {
+      setSelectedIndex(null);
+      notifyApiError(error);
+    }
   };
 
   /**
@@ -223,7 +231,17 @@ export default function GamePage() {
           <Deck
             count={deckRemaining}
             disabled={!canDraw}
-            onDraw={() => drawGuard(() => actions.drawCard())}
+            onDraw={() =>
+              drawGuard(async () => {
+                // H37: robo con ACK — si la red falla se avisa (el estado se
+                // resincroniza con /state al reconectar).
+                try {
+                  await actions.drawCard();
+                } catch (error) {
+                  notifyApiError(error);
+                }
+              })
+            }
           />
         </div>
         <div ref={discardRef}>

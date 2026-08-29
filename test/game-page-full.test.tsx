@@ -6,10 +6,13 @@ import * as gameStateApi from "../src/api/game-state.api";
 import GamePage from "../src/pages/GamePage";
 import { useGameStore } from "../src/store/game.store";
 import { useAuthStore } from "../src/store/auth.store";
+import { useToastStore } from "../src/store/toast.store";
 import { renderWithProviders } from "./test-utils";
 
 const socketMock = vi.hoisted(() => {
   const listeners: Record<string, Array<(...args: unknown[]) => void>> = {};
+  // H37: resultado del ACK que "devuelve el servidor" (configurable por test).
+  const ackResult: { success: boolean; statusCode?: number; errors?: string[] } = { success: true };
   const socket = {
     emitted: [] as Array<[string, ...unknown[]]>,
     on: (event: string, fn: (...args: unknown[]) => void) => {
@@ -22,7 +25,7 @@ const socketMock = vi.hoisted(() => {
       // Simula el servidor: si el emisor paso un callback ACK, se invoca.
       const maybeAck = args[args.length - 1];
       if (typeof maybeAck === "function") {
-        (maybeAck as (...a: unknown[]) => void)({ success: true });
+        (maybeAck as (...a: unknown[]) => void)({ ...ackResult });
       }
       return socket;
     },
@@ -35,8 +38,11 @@ const socketMock = vi.hoisted(() => {
   const reset = () => {
     socket.emitted.length = 0;
     Object.keys(listeners).forEach((key) => delete listeners[key]);
+    ackResult.success = true;
+    ackResult.statusCode = undefined;
+    ackResult.errors = undefined;
   };
-  return { socket, reset };
+  return { socket, reset, ackResult };
 });
 
 vi.mock("../src/sockets/socket", () => ({
@@ -212,8 +218,31 @@ describe("GamePage (mesa completa)", () => {
       expect(socketMock.socket.emitted).toContainEqual([
         "play-card",
         { gameId: "4", card: { color: "red", value: "9" } },
+        expect.any(Function), // H37: callback ACK
       ])
     );
+  });
+
+  it("si el ACK de la jugada falla, la carta sigue en la mano y se avisa (H37)", async () => {
+    // Arrange: el servidor rechaza la jugada ("No es tu turno.").
+    const user = userEvent.setup();
+    socketMock.ackResult.success = false;
+    socketMock.ackResult.statusCode = 400;
+    socketMock.ackResult.errors = ["No es tu turno."];
+    mockHydration({ hand: [{ color: "red", value: "9" }] });
+
+    // Act
+    renderTable();
+    await screen.findByTestId("card-red-9");
+    await user.click(screen.getByTestId("card-red-9"));
+    await user.click(screen.getByRole("button", { name: "Jugar" }));
+
+    // Assert: la carta NO desaparece de la mano (el store no cambio) y el
+    // error del ACK se muestra en un toast.
+    await waitFor(() =>
+      expect(useToastStore.getState().toasts[0]?.message).toBe("No es tu turno.")
+    );
+    expect(screen.getByTestId("card-red-9")).toBeInTheDocument();
   });
 
   it("jugar el comodin abre el selector de color y emite la wild real", async () => {
@@ -233,6 +262,7 @@ describe("GamePage (mesa completa)", () => {
       expect(socketMock.socket.emitted).toContainEqual([
         "play-card",
         { gameId: "4", card: { color: "wild", value: "wild" }, chosenColor: "yellow" },
+        expect.any(Function), // H37: callback ACK
       ])
     );
     expect(useGameStore.getState().activeColor).toBe("yellow");
@@ -249,7 +279,9 @@ describe("GamePage (mesa completa)", () => {
     await user.click(screen.getByTestId("deck-back"));
 
     // Assert
-    await waitFor(() => expect(socketMock.socket.emitted).toContainEqual(["draw-card", "4"]));
+    await waitFor(() =>
+      expect(socketMock.socket.emitted).toContainEqual(["draw-card", "4", expect.any(Function)])
+    );
   });
 
   it("muestra el boton UNO con 1 carta y emite say-uno", async () => {

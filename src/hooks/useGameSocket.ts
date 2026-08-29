@@ -1,14 +1,18 @@
 import { useMemo, useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { getSocket, connectSocket, resetSocket } from "../sockets/socket";
+import { getSocket, connectSocket, resetSocket, type GameSocket } from "../sockets/socket";
 import * as gameEvents from "../sockets/game-events";
 import { useAuthStore } from "../store/auth.store";
 import type { Card, CardColor, DealRequest } from "../types";
 
 export interface GameSocketActions {
   deal: (options?: DealRequest) => void;
-  playCard: (card: Card, chosenColor?: CardColor) => void;
-  drawCard: () => void;
+  /** Juega una carta esperando el ACK del servidor (H37): resuelve cuando la
+   * jugada fue ACEPTADA; rechaza si el servidor la rechaza o si no hay
+   * respuesta en ACK_TIMEOUT_MS (red caida) — la carta sigue en la mano. */
+  playCard: (card: Card, chosenColor?: CardColor) => Promise<void>;
+  /** Roba una carta esperando el ACK (H37, mismo contrato que playCard). */
+  drawCard: () => Promise<void>;
   sayUno: () => void;
   challengeUno: (challengedUserId: number) => void;
   /**
@@ -18,6 +22,65 @@ export interface GameSocketActions {
    */
   leave: () => Promise<void>;
 }
+
+// H37: tiempo maximo para recibir el ACK de una jugada. Pasado este tiempo se
+// asume red caida / paquete perdido y la accion se reporta como fallida (el
+// cliente reintenta o se resincroniza con /state al reconectar).
+const ACK_TIMEOUT_MS = 3_000;
+
+interface AckResult {
+  success: boolean;
+  statusCode?: number;
+  errors?: string[];
+}
+
+// Payload tipado de los eventos que soportan ACK (play-card y draw-card).
+type AckEventPayload = {
+  "play-card": { gameId: number | string; card: Card; chosenColor?: CardColor };
+  "draw-card": number | string;
+};
+
+interface AckResult {
+  success: boolean;
+  statusCode?: number;
+  errors?: string[];
+}
+
+/**
+ * Emite un evento esperando el ACK del servidor (H37).
+ * Resuelve con el ACK de exito; rechaza con el primer error del ACK o tras
+ * ACK_TIMEOUT_MS (sin respuesta = jugada no confirmada).
+ */
+const emitWithAck = <E extends keyof AckEventPayload>(
+  socket: GameSocket,
+  event: E,
+  payload: AckEventPayload[E]
+): Promise<void> =>
+  new Promise<void>((resolve, reject) => {
+    let settled = false;
+    const finish = (error?: Error) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (error) reject(error);
+      else resolve();
+    };
+    const timer = setTimeout(
+      () => finish(new Error("Sin respuesta del servidor. Revisa tu conexion.")),
+      ACK_TIMEOUT_MS
+    );
+    // El union de overloads no se resuelve con E generico; el payload queda
+    // tipado por AckEventPayload y el ack por la firma del servidor (misma
+    // forma en ambos eventos).
+    (socket.emit as (event: E, payload: AckEventPayload[E], ack: (result: AckResult) => void) => void)(
+      event,
+      payload,
+      (ack) => {
+        if (ack?.success !== false) finish();
+        else finish(new Error(ack.errors?.[0] ?? "La accion fue rechazada."));
+      }
+    );
+  });
 
 /**
  * Ciclo de vida de la conexion de socket en la mesa (PLAN-FRONTEND §5.1):
@@ -103,8 +166,12 @@ export const useGameSocket = (gameId: number | string) => {
     () => ({
       deal: (options) => getSocket().emit("deal", { gameId, options }),
       playCard: (card, chosenColor) =>
-        getSocket().emit("play-card", { gameId, card, ...(chosenColor ? { chosenColor } : {}) }),
-      drawCard: () => getSocket().emit("draw-card", gameId),
+        emitWithAck(
+          getSocket(),
+          "play-card",
+          { gameId, card, ...(chosenColor ? { chosenColor } : {}) }
+        ),
+      drawCard: () => emitWithAck(getSocket(), "draw-card", gameId),
       sayUno: () => getSocket().emit("say-uno", gameId),
       challengeUno: (challengedUserId) =>
         getSocket().emit("challenge-uno", { gameId, challengedUserId }),
@@ -121,7 +188,7 @@ export const useGameSocket = (gameId: number | string) => {
             clearTimeout(timer);
             resolve();
           };
-          const timer = setTimeout(finish, 3000);
+          const timer = setTimeout(finish, ACK_TIMEOUT_MS);
           socket.emit("leave", gameId, finish);
         }),
     }),

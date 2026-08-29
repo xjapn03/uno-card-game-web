@@ -47,5 +47,10 @@ export const toApiError = (error: unknown): { status: number; errors: string[] }
       errors: error.response?.data?.errors ?? ["Error de red o servidor no disponible."],
     };
   }
+  // H37: los errores del socket llegan como Error con mensaje propio (ACK
+  // rechazado o timeout); se preserva el mensaje en vez de un generico.
+  if (error instanceof Error && error.message) {
+    return { status: 0, errors: [error.message] };
+  }
   return { status: 0, errors: ["Error inesperado."] };
 };

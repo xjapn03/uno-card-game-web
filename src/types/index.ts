@@ -332,8 +332,16 @@ export interface ServerToClientEvents {
 export interface ClientToServerEvents {
   join: (gameId: number | string) => void;
   deal: (payload: { gameId: number | string; options?: DealRequest }) => void;
-  "play-card": (payload: { gameId: number | string; card: Card; chosenColor?: CardColor }) => void;
-  "draw-card": (gameId: number | string) => void;
+  // H37: play-card y draw-card aceptan un ACK opcional (mismo contrato que
+  // leave): el servidor confirma aceptacion/rechazo por callback.
+  "play-card": (
+    payload: { gameId: number | string; card: Card; chosenColor?: CardColor },
+    ack?: (result: { success: boolean; statusCode?: number; errors?: string[] }) => void
+  ) => void;
+  "draw-card": (
+    gameId: number | string,
+    ack?: (result: { success: boolean; statusCode?: number; errors?: string[] }) => void
+  ) => void;
   "say-uno": (gameId: number | string) => void;
   "challenge-uno": (payload: ChallengeUnoRequest & { gameId: number | string }) => void;
   leave: (
