@@ -38,10 +38,16 @@ export async function joinGame(page: Page, title: string, gameId: string) {
   await expect(page).toHaveURL(new RegExp(`/games/${gameId}$`));
 }
 
-/** Se marca listo en la sala. */
+/** Se marca listo en la sala. H35: el estado listo muestra "Cancelar listo". */
 export async function markReady(page: Page) {
   await page.getByRole("button", { name: "Marcarme listo" }).click();
-  await expect(page.getByText(/ya estas listo/i)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Cancelar listo" })).toBeVisible();
+}
+
+/** H35: desmarca el "listo" (toggle) y vuelve a "Marcarme listo". */
+export async function cancelReady(page: Page) {
+  await page.getByRole("button", { name: "Cancelar listo" }).click();
+  await expect(page.getByRole("button", { name: "Marcarme listo" })).toBeVisible();
 }
 
 /** Inicia la partida (creador, cuando todos estan listos). */
@@ -109,4 +115,11 @@ export async function currentPlayerName(page: Page): Promise<string> {
   const match = text.match(/Turno de (.+)/);
   if (!match) throw new Error(`No se pudo leer el jugador en turno de "${text}"`);
   return match[1];
+}
+
+/** H36: confirma el abandono en el modal propio y espera el lobby. */
+export async function confirmLeave(page: Page) {
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.getByRole("button", { name: "Sí, abandonar" }).click();
+  await expect(page.getByRole("heading", { name: "Sala de partidas" })).toBeVisible();
 }
