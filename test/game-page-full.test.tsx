@@ -3,6 +3,7 @@ import { screen, waitFor, act } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { Route, Routes } from "react-router-dom";
 import * as gameStateApi from "../src/api/game-state.api";
+import type { GameState } from "../src/types";
 import GamePage from "../src/pages/GamePage";
 import { useGameStore } from "../src/store/game.store";
 import { useAuthStore } from "../src/store/auth.store";
@@ -61,7 +62,7 @@ vi.mock("../src/api/game-state.api", () => ({
   getHistory: vi.fn(),
 }));
 
-const stateResponse = {
+const stateResponse: GameState = {
   game_id: 4,
   state: "active",
   current_player: "alice",
@@ -71,6 +72,7 @@ const stateResponse = {
     bob: { cards: 4, uno_called: false },
   },
   top_card: { color: "red", value: "7" },
+  active_color: null,
   deck_remaining: 40,
   turn_history: [],
   winner: null,
@@ -266,6 +268,46 @@ describe("GamePage (mesa completa)", () => {
       ])
     );
     expect(useGameStore.getState().activeColor).toBe("yellow");
+  });
+
+  it("si el servidor rechaza el comodin, el color activo vuelve al anterior (el resaltado no miente)", async () => {
+    // Arrange: comodin del rival en la pila (color activo verde), mi turno,
+    // mano con comodin + carta roja + carta verde. El ACK falla.
+    const user = userEvent.setup();
+    mockHydration({
+      hand: [
+        { color: "wild", value: "wild4" },
+        { color: "red", value: "9" },
+        { color: "green", value: "5" },
+      ],
+      state: {
+        ...stateResponse,
+        top_card: { color: "wild", value: "wild" },
+        active_color: "green",
+      },
+    });
+    socketMock.ackResult.success = false;
+    socketMock.ackResult.errors = ["La carta no se puede jugar sobre la carta actual."];
+
+    // Act: abrir el selector del comodin y elegir amarillo (jugada rechazada).
+    renderTable();
+    await screen.findByTestId("card-wild-wild4");
+    await user.click(screen.getByTestId("card-wild-wild4"));
+    await user.click(await screen.findByTestId("color-yellow"));
+
+    // Assert: el color activo se RESTAURA a verde (el del servidor), la carta
+    // sigue en la mano y el resaltado vuelve a la verdad: verde + comodin
+    // jugables, la roja NO (sin ring y deshabilitada).
+    await waitFor(() =>
+      expect(useToastStore.getState().toasts.at(-1)?.message).toBe(
+        "La carta no se puede jugar sobre la carta actual."
+      )
+    );
+    expect(useGameStore.getState().activeColor).toBe("green");
+    expect(screen.getByTestId("card-wild-wild4")).toBeInTheDocument();
+    expect(screen.getByTestId("card-red-9").className).not.toContain("ring-2 ring-white");
+    expect(screen.getByTestId("card-red-9")).toBeDisabled();
+    expect(screen.getByTestId("card-green-5").className).toContain("ring-2 ring-white");
   });
 
   it("roba del mazo cuando no hay jugables", async () => {

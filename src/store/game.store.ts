@@ -48,10 +48,11 @@ interface GameStoreState {
   winner: string | null;
   scores: Record<string, number> | null;
   /**
-   * Color activo tras un comodin. El backend NO persiste el color elegido
-   * (en card-play.validator.js la pila con wild acepta cualquier carta), asi
-   * que esto es SOLO UI: se fija al jugar yo un comodin (WildColorPicker) y
-   * se conserva con el broadcast; el comodin de un rival deja null.
+   * Color activo tras un comodin. El backend lo rastrea (turn.service fija
+   * activeColor al jugar un comodin) y lo envia en /state y en cada broadcast
+   * (active_color, withTurnInfo). Aqui se sigue esa fuente de verdad; el unico
+   * caso "local" es el optimismo al jugar YO un comodin (WildColorPicker fija
+   * el color antes del ACK) — y se revierte si el servidor rechaza la jugada.
    */
   activeColor: CardColor | null;
   /**

@@ -104,13 +104,20 @@ export default function GamePage() {
 
   /** Emite la jugada con animacion optimista (y el color elegido en comodin).
    * H37: espera el ACK del servidor; si la jugada es rechazada o la red
-   * falla, la carta sigue en la mano (el store no cambio) y se avisa. */
-  const playCard = async (card: Card, chosenColor?: CardColor) => {
+   * falla, la carta sigue en la mano (el store no cambio) y se avisa.
+   * `onReject` permite deshacer el optimismo local (p. ej. el color activo
+   * elegido en un comodin) cuando el servidor NO confirma la jugada. */
+  const playCard = async (
+    card: Card,
+    chosenColor?: CardColor,
+    onReject?: () => void
+  ) => {
     animateMyPlayToDiscard(card);
     try {
       await actions.playCard(card, chosenColor);
     } catch (error) {
       setSelectedIndex(null);
+      onReject?.();
       notifyApiError(error);
     }
   };
@@ -141,8 +148,15 @@ export default function GamePage() {
   };
 
   const handleWildConfirm = (color: CardColor) => {
+    // Optimismo LOCAL (halo + resaltado al instante): el store se entera del
+    // color elegido ANTES del ACK. Si el servidor rechaza la jugada (o el ACK
+    // expira), se RESTAURA el color anterior: si quedara el nuevo, el
+    // resaltado mentiria (marcaria como jugables las cartas del color elegido
+    // sobre un comodin que el servidor sigue validando con el color viejo) y
+    // ademas bloquearia el robo (canDraw usa getPlayableCards).
+    const previousColor = useGameStore.getState().activeColor;
     setActiveColor(color);
-    if (pendingWild) playCard(pendingWild, color);
+    if (pendingWild) playCard(pendingWild, color, () => setActiveColor(previousColor));
     setPendingWild(null);
   };
 
