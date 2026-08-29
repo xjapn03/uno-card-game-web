@@ -70,7 +70,7 @@ test("tres jugadores juegan una partida UNO completa por socket", async ({ brows
     await expect(p1.getByTestId("turn-indicator")).not.toContainText("Tu turno");
 
     // Quien quedo en turno lo ve (broadcast), y el otro rival tambien recibio.
-    const onTurn = await currentPlayerName(p1);
+    const onTurn = await currentPlayerName(p1, u1);
     const onTurnPage = onTurn === u2 ? p2 : p3;
     const otherPage = onTurnPage === p2 ? p3 : p2;
     await expect(onTurnPage.getByTestId("turn-indicator")).toContainText("Tu turno");
@@ -82,8 +82,9 @@ test("tres jugadores juegan una partida UNO completa por socket", async ({ brows
 
     // Tercera ronda: con mas jugadas la partida ejercita comodines y
     // penalidades cuando aparecen (playFirstPlayableCard los maneja: abre el
-    // selector de color en wilds y roba si no hay jugables).
-    const onTurn2 = await currentPlayerName(p1);
+    // selector de color en wilds, respeta el color activo y roba si no hay
+    // jugables).
+    const onTurn2 = await currentPlayerName(p1, u1);
     const onTurn2Page = onTurn2 === u1 ? p1 : onTurn2 === u2 ? p2 : p3;
     await playFirstPlayableCard(onTurn2Page);
     await expect(onTurn2Page.getByTestId("turn-indicator")).not.toContainText("Tu turno");
