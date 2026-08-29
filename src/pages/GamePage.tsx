@@ -10,6 +10,7 @@ import { useGameStore } from "../store/game.store";
 import type { Card, CardColor } from "../types";
 import { Spinner } from "../components/ui/Spinner";
 import { Button } from "../components/ui/Button";
+import { ErrorState } from "../components/ui/ErrorState";
 import { PlayerHand } from "../components/cards/PlayerHand";
 import { Deck } from "../components/cards/Deck";
 import { DiscardPile } from "../components/cards/DiscardPile";
@@ -31,7 +32,8 @@ export default function GamePage() {
   const gameId = id!;
   const navigate = useNavigate();
   const { isConnected, actions } = useGameSocket(gameId);
-  useHydrateGame(gameId);
+  // H38: el error de /state se expone para no quedar en un Spinner infinito.
+  const { stateError, retryState } = useHydrateGame(gameId);
 
   const handRef = useRef<HTMLDivElement>(null);
   const deckRef = useRef<HTMLDivElement>(null);
@@ -74,6 +76,15 @@ export default function GamePage() {
   useEffect(() => {
     setSelectedIndex(null);
   }, [myHandLength]);
+
+  if (stateError) {
+    return (
+      <ErrorState
+        message="No se pudo cargar la partida. Revisa tu conexion."
+        onRetry={retryState}
+      />
+    );
+  }
 
   if (!status) {
     return <Spinner label="Preparando la mesa..." />;

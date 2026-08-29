@@ -82,6 +82,27 @@ describe("WaitingRoomPage", () => {
     expect(within(bobRow as HTMLElement).getByText("Listo")).toBeInTheDocument();
   });
 
+  it("muestra error con reintento si el fetch de la partida falla (H21)", async () => {
+    // Arrange: fallo de red al cargar la sala de espera.
+    const user = userEvent.setup();
+    vi.mocked(gamesApi.getGame)
+      .mockRejectedValueOnce(new Error("Network Error"))
+      .mockResolvedValueOnce({ data: waitingGame } as never);
+
+    // Act
+    renderRoom();
+
+    // Assert: estado de error explicito (no un Spinner infinito)
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /no se pudo cargar la sala de espera/i
+    );
+
+    // Al reintentar, la sala carga normalmente.
+    await user.click(screen.getByRole("button", { name: "Reintentar" }));
+    expect(await screen.findByText("Partida 4")).toBeInTheDocument();
+    expect(gamesApi.getGame).toHaveBeenCalledTimes(2);
+  });
+
   it("marcarse listo llama a POST ready", async () => {
     // Arrange
     const user = userEvent.setup();

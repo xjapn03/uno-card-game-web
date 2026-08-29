@@ -54,6 +54,28 @@ describe("GamesList", () => {
     expect(await screen.findByText(/aun no hay partidas/i)).toBeInTheDocument();
   });
 
+  it("muestra error con reintento si el fetch falla, no 'no hay partidas' (H22)", async () => {
+    // Arrange: fallo de red en el poll del lobby.
+    const user = userEvent.setup();
+    vi.mocked(gamesApi.listGames)
+      .mockRejectedValueOnce(new Error("Network Error"))
+      .mockResolvedValueOnce({ data: [waitingGame] } as never);
+
+    // Act
+    renderLobby();
+
+    // Assert: estado de error explicito (no el mensaje de lista vacia)
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /no se pudieron cargar las partidas/i
+    );
+    expect(screen.queryByText(/aun no hay partidas/i)).not.toBeInTheDocument();
+
+    // Al reintentar, se vuelve a consultar y se muestra la lista.
+    await user.click(screen.getByRole("button", { name: "Reintentar" }));
+    expect(await screen.findByText("Partida 3")).toBeInTheDocument();
+    expect(gamesApi.listGames).toHaveBeenCalledTimes(2);
+  });
+
   it("lista solo las partidas en estado waiting", async () => {
     // Arrange
     vi.mocked(gamesApi.listGames).mockResolvedValue({

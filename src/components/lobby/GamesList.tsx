@@ -1,18 +1,30 @@
 import { Users } from "lucide-react";
 import { useGames } from "../../hooks/useGames";
 import type { Game } from "../../types";
+import { ErrorState } from "../ui/ErrorState";
 import { Spinner } from "../ui/Spinner";
 import { JoinGameButton } from "./JoinGameButton";
 
 /**
  * Lista de partidas disponibles (solo estado waiting, que es la que acepta
  * jugadores). Estado vacio con CTA; carga con skeleton/spinner.
+ * H22: un fallo de red NO se muestra como "no hay partidas": estado de error
+ * con reintento.
  */
 export const GamesList = () => {
-  const { data: games, isLoading } = useGames();
+  const { data: games, isLoading, isError, refetch } = useGames();
 
   if (isLoading) {
     return <Spinner label="Cargando partidas..." />;
+  }
+
+  if (isError) {
+    return (
+      <ErrorState
+        message="No se pudieron cargar las partidas."
+        onRetry={() => refetch()}
+      />
+    );
   }
 
   const waitingGames = (games ?? []).filter(

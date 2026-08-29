@@ -127,6 +127,33 @@ describe("GamePage (mesa completa)", () => {
     expect(screen.getByTestId("seat-bob")).toBeInTheDocument();
   });
 
+  it("si /state falla muestra error con reintento, no un Spinner infinito (H38)", async () => {
+    // Arrange: fallo de red en la carga inicial de /state.
+    const user = userEvent.setup();
+    vi.mocked(gameStateApi.getGameState)
+      .mockRejectedValueOnce(new Error("Network Error"))
+      .mockResolvedValueOnce({ data: stateResponse } as never);
+    vi.mocked(gameStateApi.getHand).mockResolvedValue({
+      data: { game_id: 4, user_id: 1, count: 1, hand: [{ color: "red", value: "9" }] },
+    } as never);
+    vi.mocked(gameStateApi.getPlayers).mockResolvedValue({
+      data: { game_id: 4, players: [{ user_id: 1, user: "alice", is_ready: true }] },
+    } as never);
+
+    // Act
+    renderTable();
+
+    // Assert: error explicito con boton de reintento
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /no se pudo cargar la partida/i
+    );
+
+    // Al reintentar, /state carga y la mesa se hidrata.
+    await user.click(screen.getByRole("button", { name: "Reintentar" }));
+    expect(await screen.findByTestId("card-red-9")).toBeInTheDocument();
+    expect(gameStateApi.getGameState).toHaveBeenCalledTimes(2);
+  });
+
   it("indica 'Tu turno' cuando es mi turno", async () => {
     // Arrange
     mockHydration({ hand: [{ color: "red", value: "9" }] });

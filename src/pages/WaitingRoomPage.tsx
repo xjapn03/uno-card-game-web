@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { useGame } from "../hooks/useGames";
 import { useGameDealt, usePlayers } from "../hooks/useWaitingRoom";
 import { useAuthStore } from "../store/auth.store";
+import { ErrorState } from "../components/ui/ErrorState";
 import { Spinner } from "../components/ui/Spinner";
 import { Button } from "../components/ui/Button";
 import { PlayerRoster } from "../components/waiting/PlayerRoster";
@@ -23,7 +24,7 @@ export default function WaitingRoomPage() {
   const { id } = useParams<{ id: string }>();
   const gameId = id!;
   const navigate = useNavigate();
-  const { data: game, isLoading } = useGame(gameId);
+  const { data: game, isLoading, isError, refetch } = useGame(gameId);
   const { data: playersData } = usePlayers(gameId);
   const { data: dealt } = useGameDealt(gameId, game?.status === "active");
   const myUsername = useAuthStore((state) => state.user?.username);
@@ -36,6 +37,17 @@ export default function WaitingRoomPage() {
   useEffect(() => {
     if (dealt) navigate(`/games/${gameId}/table`);
   }, [dealt, gameId, navigate]);
+
+  // H21: si el fetch de la partida falla (red caida), NO quedarse en un
+  // Spinner infinito: error con reintento.
+  if (isError) {
+    return (
+      <ErrorState
+        message="No se pudo cargar la sala de espera."
+        onRetry={() => refetch()}
+      />
+    );
+  }
 
   if (isLoading || !game) {
     return <Spinner label="Cargando sala..." />;

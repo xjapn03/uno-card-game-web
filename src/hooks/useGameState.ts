@@ -50,9 +50,11 @@ export const useRoster = (gameId: number | string) =>
 /**
  * Hidrata el game.store con el snapshot REST (/state + /hand + /players) la
  * primera vez que entramos (o al re-ejecutarse tras cards-dealt/reconexion).
+ * H38: expone el estado de error de /state para que la mesa no quede en un
+ * Spinner infinito si la carga inicial falla.
  */
 export const useHydrateGame = (gameId: number | string) => {
-  const { data: state } = useGameState(gameId);
+  const { data: state, isError, refetch } = useGameState(gameId);
   const { data: hand } = useHand(gameId);
   const { data: roster } = useRoster(gameId);
 
@@ -102,4 +104,7 @@ export const useHydrateGame = (gameId: number | string) => {
       );
     }
   }, [roster, setUsernameById]);
+
+  // H38: la mesa decide como renderizar el fallo de /state (ErrorState + retry).
+  return { stateError: isError, retryState: () => refetch() };
 };
