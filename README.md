@@ -63,14 +63,19 @@ src/
   afectado) — el frontend sincroniza turno/mazo sin polling.
 - **`cards-dealt` NO trae el estado completo** → al recibirlo se refetchea
   `GET /games/:id/state` + `GET /games/:id/hand` para hidratar las manos.
-- **`card-drawn` se emite al room con la `card`** → el cliente solo revela la
-  carta robada al `user_id` propio; los demas solo ven el conteo.
+- **`card-drawn` se emite al room sin la carta** → el cliente solo revela la
+  carta robada al `user_id` propio via `hand-updated`; los demas solo ven el conteo.
 - **`card-played`** trae `game_over`/`winner`/`score` cuando la partida termina.
 - **Store en vivo**: se hidrata con GET y luego se actualiza SOLO con eventos de
   socket. Nunca mezclar lecturas parciales (PLAN-FRONTEND §6.1).
 - **Feedback optimista controlado**: la UI anima de inmediato pero espera la
-  confirmacion del backend (`card-played`/`error`) antes de dar la jugada por
-  hecha (§6.4).
+  confirmacion del backend (ACK callback en `play-card`/`draw-card`) antes de dar
+  la jugada por hecha (§6.4).
+- **Paridad de reglas**: test de paridad (`test(parity)`) verifica que las reglas
+  del validator del frontend (`card-play.ts`) coinciden con las del backend
+  (`card-play.validator.js`).
+- **Accesibilidad**: toast con `role="alert"`, modal con focus trap, labels de
+  color en cartas para screen readers (`fix(a11y)`).
 
 ---
 
@@ -136,10 +141,10 @@ npx playwright test
 Flujo cubierto (`e2e/full-game.spec.ts`): 3 jugadores se registran, crean una
 partida, se unen, se marcan listos, inician, reparten y juegan por socket en
 ambos sentidos (H50: 3 rondas, cubriendo comodines y penalidades cuando
-aparecen). Ademas: toggle de "listo" (H35) y abandono con modal propio desde
-la sala y desde la mesa (H36). Se usan 3 jugadores a proposito: con 2, un
-Skip/Reverse/Draw Two devuelve el turno al mismo jugador y el test no puede
-asumir que avanza.
+aparecen). Ademas: toggle de "listo" (H35), abandono con modal propio desde
+la sala y desde la mesa (H36), y verificacion de paridad de reglas cliente/servidor.
+Se usan 3 jugadores a proposito: con 2, un Skip/Reverse/Draw Two devuelve el
+turno al mismo jugador y el test no puede asumir que avanza.
 
 ---
 
@@ -160,6 +165,9 @@ Estado de ramas (ver `PLAN-FRONTEND-UNO-CAPSTONE.md` §13):
 - ✅ `fe-error-handling-and-toasts` — toasts REST + socket `error` + reconexion (merged)
 - ✅ `fe-e2e-playwright` — flujo E2E completo contra el backend real
 - ✅ `fe-history-panel` — panel de historial (drawer en mobile / sidebar en desktop)
+- ✅ `fe-docker` — Dockerfile multi-stage + nginx proxy + socket directo
+- ✅ `fix/game-realtime-ui` — cache cruzada entre partidas, guard por partida, socket nuevo
+- ✅ `fix/stats-game` — leaderboard con scores por username
 
 Commits en Conventional Commits, tests primero donde aplique (AAA).
 
@@ -177,11 +185,8 @@ Resueltos (merged en `UNO-capstone/develop`):
 3. **Invalidacion de cache por escritura** (`fix/cache-invalidate-on-write`):
    el memoize se limpia ante POST/PUT/DELETE exitosos, evitando `/players` y
    `/games/:id` stale en la sala (se elimino el workaround `cacheBust`).
-
-Recomendados (no bloquean el MVP):
-
-3. Evento privado `hand-updated` tras play/draw/challenge.
-4. `card-drawn` sin la `card` en el broadcast al room (privacidad).
+4. **Evento privado `hand-updated`** tras play/draw/challenge (salas `user:${userId}`).
+5. **`card-drawn` sin la `card` en el broadcast** al room (privacidad del robador).
 
 > Nota: CORS ya esta implementado en el backend (HTTP y Socket.IO, via
 > `CORS_ORIGIN`). El re-join de sala al reconectar es comportamiento del
