@@ -14,8 +14,7 @@ import type {
 
 export const listGames = () => http.get<Game[]>("/games");
 
-export const getGame = (gameId: number | string) =>
-  http.get<Game>(`/games/${gameId}`);
+export const getGame = (gameId: number | string) => http.get<Game>(`/games/${gameId}`);
 
 export const createGame = (data: CreateGameRequest) =>
   http.post<CreateGameResponse>("/games", data);
@@ -25,6 +24,10 @@ export const joinGame = (gameId: number | string) =>
 
 export const setPlayerReady = (gameId: number | string) =>
   http.post<MessageResponse>(`/games/${gameId}/ready`);
+
+// H35: quitar el "listo" (POST /unready, mismo contrato que ready).
+export const setPlayerUnready = (gameId: number | string) =>
+  http.post<MessageResponse>(`/games/${gameId}/unready`);
 
 export const startGame = (gameId: number | string) =>
   http.post<MessageResponse>(`/games/${gameId}/start`);

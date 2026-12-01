@@ -1,6 +1,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { RouterProvider } from "react-router-dom";
 import { router } from "./router";
+import { SessionBootstrap } from "./components/SessionBootstrap";
+import { ToastViewport } from "./components/ui/ToastViewport";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -14,7 +16,9 @@ const queryClient = new QueryClient({
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
+      <SessionBootstrap />
       <RouterProvider router={router} />
+      <ToastViewport />
     </QueryClientProvider>
   );
 }

@@ -29,3 +29,6 @@ npm-debug.log*
 # TypeScript incremental
 *.tsbuildinfo
 node_modules/.tmp/
+
+# Rastreo de usuarios creados por la corrida E2E (borrados en el teardown)
+e2e/.tracked-users.txt

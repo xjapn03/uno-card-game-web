@@ -54,16 +54,28 @@ src/
 
 ### Reglas de integracion clave (verificadas)
 
-- **`cards-dealt` NO trae el estado** → al recibirlo se refetchea
-  `GET /games/:id/state` + `GET /games/:id/hand` para hidratar la mesa.
-- **`card-drawn` se emite al room con la `card`** → el cliente solo revela la
-  carta robada al `user_id` propio; los demas solo ven el conteo.
+- **`GET /games/:id/players`** devuelve `[{ user_id, user, is_ready }]`
+  (contrato nuevo, backend `feature/fe-players-roster`) — la sala de espera
+  usa `is_ready`; "Desafiar" y el historial usan `user_id`.
+- **Payloads de socket enriquecidos** (backend `feature/fe-socket-state-payloads`):
+  `cards-dealt`, `card-played`, `card-drawn` y `uno-challenged` incluyen
+  `current_player`, `direction`, `deck_remaining` y `cards` (conteo del jugador
+  afectado) — el frontend sincroniza turno/mazo sin polling.
+- **`cards-dealt` NO trae el estado completo** → al recibirlo se refetchea
+  `GET /games/:id/state` + `GET /games/:id/hand` para hidratar las manos.
+- **`card-drawn` se emite al room sin la carta** → el cliente solo revela la
+  carta robada al `user_id` propio via `hand-updated`; los demas solo ven el conteo.
 - **`card-played`** trae `game_over`/`winner`/`score` cuando la partida termina.
 - **Store en vivo**: se hidrata con GET y luego se actualiza SOLO con eventos de
   socket. Nunca mezclar lecturas parciales (PLAN-FRONTEND §6.1).
 - **Feedback optimista controlado**: la UI anima de inmediato pero espera la
-  confirmacion del backend (`card-played`/`error`) antes de dar la jugada por
-  hecha (§6.4).
+  confirmacion del backend (ACK callback en `play-card`/`draw-card`) antes de dar
+  la jugada por hecha (§6.4).
+- **Paridad de reglas**: test de paridad (`test(parity)`) verifica que las reglas
+  del validator del frontend (`card-play.ts`) coinciden con las del backend
+  (`card-play.validator.js`).
+- **Accesibilidad**: toast con `role="alert"`, modal con focus trap, labels de
+  color en cartas para screen readers (`fix(a11y)`).
 
 ---
 
@@ -96,6 +108,18 @@ npm run dev
 | `VITE_API_URL` | `http://localhost:3000/api` | Base del backend REST |
 | `VITE_SOCKET_URL` | `http://localhost:3000` | Base del backend WebSocket |
 
+> **H57 — build-time, no runtime:** las variables `VITE_*` se inyectan en el
+> bundle de produccion (Vite). Cambiar la URL del backend (p. ej. la IP de la
+> demo) exige REBUILD, no basta con editar el `.env` del contenedor. En
+> Docker el default es relativo (`/api` y mismo origen via nginx), asi que el
+> build no lleva IPs fijas.
+
+> **H58 — sesion JWT (limitacion conocida):** el token vive 1h y se guarda en
+> localStorage. REST expira con 401 (el interceptor recarga a /login), pero el
+> socket NO revalida el token por evento: la conexion sigue viva tras expirar
+> el JWT hasta la proxima reconexion. Aceptable para el capstone; una sesion
+> mas estricta usaria cookies httpOnly + refresh token.
+
 ## Comandos
 
 | Comando | Descripcion |
@@ -105,7 +129,22 @@ npm run dev
 | `npm run typecheck` | Typecheck de TS |
 | `npm test` | Suites Vitest (unit/integracion) |
 | `npm run test:coverage` | Tests + reporte de cobertura (lcov) |
-| `npm run e2e` | Suite Playwright (requiere backend + navegadores) |
+| `npm run e2e` | Suite Playwright contra el backend real (requiere PostgreSQL en :5432) |
+
+### E2E (Playwright)
+
+```bash
+# El config levanta (o reutiliza) el backend UNO-capstone y el frontend.
+npx playwright test
+```
+
+Flujo cubierto (`e2e/full-game.spec.ts`): 3 jugadores se registran, crean una
+partida, se unen, se marcan listos, inician, reparten y juegan por socket en
+ambos sentidos (H50: 3 rondas, cubriendo comodines y penalidades cuando
+aparecen). Ademas: toggle de "listo" (H35), abandono con modal propio desde
+la sala y desde la mesa (H36), y verificacion de paridad de reglas cliente/servidor.
+Se usan 3 jugadores a proposito: con 2, un Skip/Reverse/Draw Two devuelve el
+turno al mismo jugador y el test no puede asumir que avanza.
 
 ---
 
@@ -115,22 +154,39 @@ npm run dev
 - `develop`: integracion. Nace de `main`.
 - `feature/*`: cada feature de UI sale de `develop` y se integra por MR.
 
-Ramas planificadas (ver `PLAN-FRONTEND-UNO-CAPSTONE.md` §13):
-`fe-auth-flow`, `fe-lobby-and-waiting-room`, `fe-socket-integration`,
-`fe-game-table-ui`, `fe-gsap-animations`, `fe-responsive-mobile`,
-`fe-error-handling-and-toasts`, `fe-e2e-playwright`.
+Estado de ramas (ver `PLAN-FRONTEND-UNO-CAPSTONE.md` §13):
+
+- ✅ `fe-auth-flow` — login/registro/logout + auth.store (merged a develop)
+- ✅ `fe-lobby-and-waiting-room` — listar/crear/unirse/ready/start (merged)
+- ✅ `fe-socket-integration` — useGameSocket, game.store, reconexion (merged)
+- ✅ `fe-game-table-ui` — mesa completa (mano, mazo, descarte, turno, UNO, modales) (merged)
+- ✅ `fe-gsap-animations` — timelines GSAP (reparto, jugar, robar, UNO, victoria) (merged)
+- ✅ `fe-responsive-mobile` — abanico responsive, safe-areas, seleccion por toque (merged)
+- ✅ `fe-error-handling-and-toasts` — toasts REST + socket `error` + reconexion (merged)
+- ✅ `fe-e2e-playwright` — flujo E2E completo contra el backend real
+- ✅ `fe-history-panel` — panel de historial (drawer en mobile / sidebar en desktop)
+- ✅ `fe-docker` — Dockerfile multi-stage + nginx proxy + socket directo
+- ✅ `fix/game-realtime-ui` — cache cruzada entre partidas, guard por partida, socket nuevo
+- ✅ `fix/stats-game` — leaderboard con scores por username
 
 Commits en Conventional Commits, tests primero donde aplique (AAA).
 
 ---
 
-## Ajustes de integracion al backend (pendientes en `UNO-capstone`)
+## Ajustes de integracion al backend
 
-1. **`GET /games/:id/players`** debe devolver `[{ user_id, user }]` en lugar de
-   `[usernames]` — necesario para el boton "Desafiar" y para mapear
-   userId <-> username del historial.
-2. **Recomendado**: evento privado `hand-updated` tras play/draw/challenge.
-3. **Recomendado (privacidad)**: `card-drawn` sin `card` en el broadcast al room.
+Resueltos (merged en `UNO-capstone/develop`):
+
+1. **`GET /games/:id/players`** devuelve `[{ user_id, user, is_ready }]`
+   (`feature/fe-players-roster`).
+2. **Payloads de socket enriquecidos** (`withTurnInfo` en `game.socket.js`):
+   `current_player`, `direction`, `deck_remaining`, `cards`
+   (`feature/fe-socket-state-payloads`).
+3. **Invalidacion de cache por escritura** (`fix/cache-invalidate-on-write`):
+   el memoize se limpia ante POST/PUT/DELETE exitosos, evitando `/players` y
+   `/games/:id` stale en la sala (se elimino el workaround `cacheBust`).
+4. **Evento privado `hand-updated`** tras play/draw/challenge (salas `user:${userId}`).
+5. **`card-drawn` sin la `card` en el broadcast** al room (privacidad del robador).
 
 > Nota: CORS ya esta implementado en el backend (HTTP y Socket.IO, via
 > `CORS_ORIGIN`). El re-join de sala al reconectar es comportamiento del

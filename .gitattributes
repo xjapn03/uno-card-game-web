@@ -1,0 +1,27 @@
+# ============================================================================
+# Normalizacion de finales de linea.
+# ----------------------------------------------------------------------------
+# Este repositorio se edita desde Windows y desde Linux sobre un disco
+# compartido, y sin esta regla git marcaba mas de cien archivos como
+# "modificados" cuando el UNICO cambio real era LF -> CRLF (diff de contenido
+# vacio). Con `eol=lf` el indice y el working tree quedan normalizados: los
+# diffs vuelven a mostrar solo cambios reales y el checkout entre ramas ya no
+# se bloquea por falsas modificaciones locales.
+# ============================================================================
+* text=auto eol=lf
+
+# Binarios explicitos: nunca deben normalizarse (una imagen o una fuente
+# tratadas como texto quedan corruptas).
+*.png   binary
+*.jpg   binary
+*.jpeg  binary
+*.gif   binary
+*.ico   binary
+*.webp  binary
+*.woff  binary
+*.woff2 binary
+
+# Scripts que por naturaleza se ejecutan en Windows necesitan CRLF.
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
